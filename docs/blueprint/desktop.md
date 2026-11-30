@@ -34,7 +34,7 @@
 | `src/text.rs`、`resources/text/{zh,en,ja}.toml` | 给人看的字 |
 | `icons/` | 应用图标、托盘图标；照项目主人给的一套 PNG 原样拷：应用图标用原留白，托盘用留白少的（三个平台同一张彩色图，macOS 也不用模板图）。`icons/source/` 是原图 `logo.png`（原留白 1024px）、两份老矢量稿和出图的脚本 `build.sh`（换图：`sh build.sh <那一套的目录>`） |
 | `.github/workflows/ci.yml` | 三平台：格式、clippy、测试、行数、正式版的程序（试验用） |
-| `pins.toml`、`packaging/`、`.github/workflows/release.yml` | 打安装包：钉的核心和网页版本，搭内容的脚本，三个平台的打包配置，Windows 安装包的自定义步骤，AUR 的 PKGBUILD 模板（施工 DT-6，「装在哪」） |
+| `pins.toml`、`packaging/` | 打安装包的配置：Windows 安装包另带的 PowerShell 7 的版本，搭内容的脚本，macOS、Windows 的打包配置和 Windows 安装包的自定义步骤（施工 DT-6；AP-27 起安装包由核心的发版打，见 `app.md`「装在哪」） |
 
 ### 怎么走
 
@@ -74,7 +74,7 @@
 - Linux 的包写依赖 WebKitGTK 4.1、ayatana 的托盘库、`bubblewrap`，不自带（旧桌面端；托盘版见 `app.md`「包」：只要 GTK 3，ksni 不要 ayatana，LV-5 起不要 bubblewrap）。AUR 的包 `miyu-desktop-bin` 拆发版里的 deb，带了核心，和单独装的 `miyu` 冲突。
 - macOS 的资源目录照 `bundle.macOS.files` 放进 `Contents/Resources/miyu/`（不能用 `resources`：编的时候它也拷进 `target/release/miyu/`，和外壳旁边的程序 `miyu` 撞名）。没签名，只做本机的临时签名（`signingIdentity` 是 `-`，Apple 芯片上不签就不让跑）；第一次打开照样要在「隐私与安全性」里放行。沙盒用系统的 Seatbelt，什么都不用装。
 - Windows 出 64 位的 MSI（WiX，x64；项目主人 2026-10-30 定安装程序也要 64 位，NSIS 只有 32 位），中、英、日各一个，照 perMachine 装进 `Program Files\Miyu\`，安装目录进 PATH。装、卸、修之前先 `miyu core stop`，再用 64 位的 PowerShell 照路径结束安装目录下还在跑的程序（`packaging/windows/miyu.wxs`）。沙盒不用配：MXC 跑命令不要沙盒用户、不要管理员（核心的主会话 2026-10-30）。`upgradeCode` 钉死在 `packaging/windows.json`，换了就升级不了。
-- 核心、网页软件用哪一版钉在 `pins.toml`（完整的提交号）；发版的流水线 `.github/workflows/release.yml` 照它编、`packaging/stage.py` 搭内容、Tauri 打包（`packaging/<平台>.json`），用包里的 `miyu --version` 试一下起得来，钉的提交号写进发版说明。流水线分两个任务（2026-11-02，第五批审计 D5-3）：编、打包的那个只有读权限，三次 checkout 都不把令牌留在磁盘上（`persist-credentials: false`），核心、网页、tauri-cli 几百个依赖的构建脚本拿不到能写仓库的令牌；打 `v` 开头的 tag 时另一个小任务才拿写权限，只下附件、建发版、传上去，不检出、不编东西。外部 action 按提交号钉，升级时照标签查新的提交号再换。AUR 的 PKGBUILD 由模板 `packaging/aur/PKGBUILD.in` 填 `pkgver`、`sha256sums` 两行（只换这两行，注释里不写占位符原文，换完还有占位符的流水线报错；第五批审计 D5-7）。
+- 2026-11-30 起（施工 AP-25、AP-27，打包施工单 v2）：核心、网页、终端界面、托盘用哪一版由核心仓库的 `heads.toml` 管，安装包由核心的发版一次打出，这个仓库不再自己发版、不再有 `release.yml`。下面原来的写法（`pins.toml` 钉提交号、自己的发版流水线分两个任务、AUR 模板）留作历史：- 核心、网页软件用哪一版钉在 `pins.toml`（完整的提交号）；发版的流水线 `.github/workflows/release.yml` 照它编、`packaging/stage.py` 搭内容、Tauri 打包（`packaging/<平台>.json`），用包里的 `miyu --version` 试一下起得来，钉的提交号写进发版说明。流水线分两个任务（2026-11-02，第五批审计 D5-3）：编、打包的那个只有读权限，三次 checkout 都不把令牌留在磁盘上（`persist-credentials: false`），核心、网页、tauri-cli 几百个依赖的构建脚本拿不到能写仓库的令牌；打 `v` 开头的 tag 时另一个小任务才拿写权限，只下附件、建发版、传上去，不检出、不编东西。外部 action 按提交号钉，升级时照标签查新的提交号再换。AUR 的 PKGBUILD 由模板 `packaging/aur/PKGBUILD.in` 填 `pkgver`、`sha256sums` 两行（只换这两行，注释里不写占位符原文，换完还有占位符的流水线报错；第五批审计 D5-7）。
 
 ### 给人看的字
 

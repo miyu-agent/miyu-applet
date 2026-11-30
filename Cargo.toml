@@ -27,7 +27,7 @@ sys-locale = "0.3.2"
 # 连核心（门面 miyu-client 的 `connect`）要的异步运行时。
 tokio = { version = "1.54.1", features = ["io-util", "rt", "sync", "time"] }
 toml = "1.1.8"
-# 核心照 git 依赖钉住一个提交（同网页仓库的做法、同 pins.toml 的核心）：升级就是改这里的 rev 和 pins.toml、过三台 CI。
+# 核心照 git 依赖钉住一个提交（同网页仓库的做法）：升级就是改这里的 rev、过三台 CI。安装包里的核心由核心的发版带，不照这里。
 # 只经门面用：找数据根、资源目录，连核心，拉起核心。
 miyu-client = { git = "https://github.com/miyu-agent/miyu", rev = "38a83e830dafad5c7362c9c16d66b039e3bc2fe8" }
 

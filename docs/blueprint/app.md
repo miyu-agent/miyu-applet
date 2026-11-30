@@ -79,7 +79,7 @@
        - 有新版、`self` 为真：系统原生的对话框「Miyu <新>可用，当前是 <旧>。升级时托盘会退出，装好以后重新打开。」，按钮「升级」「以后再说」。点了「升级」：起 `miyu upgrade --yes --reopen`（同样照托盘版本加 `--prerelease`），跟托盘脱开（Unix 另开进程组，Windows `DETACHED_PROCESS`、新进程组），输出写进数据根的 `var/log/upgrade.log`，托盘退出；升完由 `--reopen` 重新打开托盘（Windows 的 MSI 装完自己打开，核心 UP-7）。不停核心、不停网页服务（D-2），在跑的核心由新版的头下一次连的时候换掉（核心 HO-1）。
        - 有新版、`self` 为假（AUR、Homebrew、没有安装标记的）：消息框写「用包管理器升级：」和 `command`，没有命令的写去发行版页面下载。
        - 查不成的（找不到主程序、超时、退出码不是 0、读不懂那一行）：出错的消息框「没能检查更新。」加 `miyu` 标准错误的最后几行。
-     - 「关于 Miyu」：一个小窗口，写托盘、核心、网页三样的版本和钉的提交号，能复制。AP-2 用系统原生的消息框（`rfd`）：托盘是编的版本，核心照 `miyu --version`，网页照核心软件包列表里 `webui` 那一项的版本（2026-11-12 起包编号不带 `miyu-`，原来是 `miyu-webui`）（连着核心时记下的，就是核心照层挑好、真在用的那一份：出厂的、系统源加装的、装上的；2026-11-05 改，核心设计 60：分包以后核心的资源目录挪到 `/usr/lib/miyu/`，照资源目录读不到系统源装的网页），没连上过核心的退回资源目录里网页包清单的 `version`（打包时写进去的），提交号是编进程序的 `pins.toml`。Windows 的消息框按 Ctrl+C 整段复制；macOS、Linux 的消息框不一定选得中字，要真能复制得换成自己的小窗口或者交给网页。第一版不做自动更新（原来外壳第一节第 6 条）；AP-26 起菜单里有「检查更新…」，见上一条。
+     - 「关于 Miyu」：一个小窗口，写托盘、核心、网页三样的版本，能复制；不写钉的提交号（AP-27，2026-11-30 项目主人定：那是编译时钉的、不是正在跑的那一份，核心是 Homebrew、安装脚本装的或者被新核心接管过时就对不上，长提交号在消息框里还折成好几行）。AP-2 用系统原生的消息框（`rfd`）：托盘是编的版本，核心照 `miyu --version`，网页照核心软件包列表里 `webui` 那一项的版本（2026-11-12 起包编号不带 `miyu-`，原来是 `miyu-webui`）（连着核心时记下的，就是核心照层挑好、真在用的那一份：出厂的、系统源加装的、装上的；2026-11-05 改，核心设计 60：分包以后核心的资源目录挪到 `/usr/lib/miyu/`，照资源目录读不到系统源装的网页），没连上过核心的退回资源目录里网页包清单的 `version`（打包时写进去的）。Windows 的消息框按 Ctrl+C 整段复制；macOS、Linux 的消息框不一定选得中字，要真能复制得换成自己的小窗口或者交给网页。第一版不做自动更新（原来外壳第一节第 6 条）；AP-26 起菜单里有「检查更新…」，见上一条。
      - 「退出 Miyu」（电源图标；macOS 带 ⌘Q）：先照「停止」把网页服务、核心这些停掉，托盘再退。没停成的照退，日志记一行。点了先拿掉托盘图标（停核心最多等一分钟）。
      - 「启动」（AP-2）：照头的办法拉起核心：建好数据根的骨架（`DataRoot::prepare`，第一次用时写标记），`connect_or_start` 拉起 `miyu core`，等它说好了就放掉那条连接；不开浏览器、不起网页服务（`miyu core` 就是核心进程本身，「由头拉起」）。没用 `miyu web --print`：它连网页服务一起起，网页包不在时还会报「未知命令」。
 5. **系统通知**：浏览器关了也要收得到「回答完了」「等你回答」「等你确认」「定时任务跑完了」。托盘照终端的样子连核心（出示本机令牌，同网页服务读配置那样），订会话的状态和账号级的提醒（网页 `web.md`「系统通知」第 1、6 条同一套），只发「没有网页开着这个会话」（会话表那一项 `viewed` 不为真）的那些；标题、正文、`tag` 同网页第 2 条，图标用 Miyu 的 logo；点了用浏览器打开那个会话（`miyu web` 带上会话，见「要核心给的」）。实际做法（AP-4）：
@@ -117,7 +117,7 @@
 - 出的：`dist/binaries/<程序>-<三元组>` 是核心的几个程序和终端界面 `miyu-tui`（`externalBin`：装在 `miyu` 旁边，macOS 是 `Contents/MacOS/`；核心照 `miyu` 旁边找到 `miyu-tui`，所以不像网页那样放回 `packages/tui/bin/`，AP-28）；`dist/resources/` 是暂存的资源，网页程序放回 `packages/webui/bin/`，`licenses/` 挪进来加 `README.txt`，Windows 另解 PowerShell 7 进 `pwsh/`（版本、校验值照 `pins.toml` 的 `[pwsh]`）；Windows 另出 `dist/install.toml`（`windows.json` 的 `resources` 把它装到安装目录的根上，和 `miyu.exe` 一起）；托盘程序放到 `target/release/`，`tauri bundle` 照 `mainBinaryName` 从那里拿。缺程序、缺许可证、资源里没有网页包或终端界面的包的停，不出包。
 
 Windows 的 MSI 用自己的模板 `packaging/windows/main.wxs`（AP-28，照 tauri-cli 2.12.4 自带的那一份改四处，开头注释写着）：不写 `InstallScope`、写 `InstallPrivileges="limited"` 和 `ALLUSERS=2`、`MSIINSTALLPERUSER=1`，这样 `ProgramFiles64Folder` 是 `%LOCALAPPDATA%\Programs`、开始菜单和桌面是当前用户的，装卸都不要管理员；记安装位置的注册表键换成 `Software\miyu-agent\Miyu Desktop`。「添加到 PATH」在 `packaging/windows/path.wxs`：选安装位置那一页之后插一页勾选框（属性 `ADDTOPATH`，默认 `1`），勾上的装一个只写 `HKCU\Environment` 的组件（`Environment` 表 `=-PATH`、`[~];[INSTALLDIR]`），卸载时去掉；`/passive` 装（`miyu upgrade` 交给 `msiexec` 的）照默认勾上。三种语言的字在 `packaging/windows/<语言>.wxl`。原来装给所有人的旧版（rc.5 及以前）和新版的安装范围不同，`MajorUpgrade` 换不掉它，要人自己卸。
-- 过渡（AP-27 撤）：核心的发版接手以前，这个仓库自己的「打包」流水线照钉的核心、网页编好，用 `packaging/desktop_stage.py` 照上面的样子搭一份暂存目录，再走 `stage.py --from`，只打 macOS、Windows 两种，不再打 Linux 的包和只装托盘的包。
+- AP-27 起这个仓库不再自己发版：原来过渡用的 `desktop_stage.py` 和「打包」流水线（`release.yml`）撤了，安装包只由核心的发版打（核心 RL-10 在它的流水线里检出这个仓库、跑 `stage.py --from` 和 Tauri 的打包工具）。
 
 安装包里不再有网页视图，Linux 上不再要 WebKitGTK。
 
@@ -128,7 +128,7 @@ Windows 的 MSI 用自己的模板 `packaging/windows/main.wxs`（AP-28，照 ta
 - `miyu-applet.exe` 的图标和名字：`build.rs` 编给 Windows 时用 `embed-resource` 把 `icons/icon.ico` 和版本信息（文件说明、产品名称「Miyu」）编进程序，资源管理器、任务管理器里是 Miyu 的图标和名字。release 照旧 `windows_subsystem = "windows"`（`src/main.rs`）。
 - macOS：`packaging/macos/Info.plist` 写 `LSUIElement = true`，经 `macos.json` 的 `infoPlist` 并进 `Miyu.app` 的 `Info.plist`；运行时另设 `Accessory`（AP-2）。
 - deb、rpm：AP-25 起由核心仓库打（nfpm），不再经 Tauri 的打包工具，也就没有 WebKitGTK 的依赖要去掉（原来的 `drop-webkit.py` 撤了）。
-- 打包流水线拆开三个平台的包核对上面这些（`release.yml`「拆开核对」）。
+- 打包流水线拆开三个平台的包核对上面这些（AP-27 起是核心的 `installers` 任务拆开核对，核心 RL-10）。
 
 版本号（施工 AP-12，2026-11-06 core1：项目主人定核心、终端、网页、托盘四件统一用「年.月.这个月第几版」，从 0 起、月不补零，预发布加 `-rc.N`，一起发版时同一个号，见核心设计 59「版本号」）：`Cargo.toml` 的 `version` 照这个写（例如 `2026.11.0`、`2026.11.1`、`2026.11.0-rc.1`），标签是 `v` 加上它。几种安装包认不了原样的，打包时由 `packaging/version.py` 换：
 

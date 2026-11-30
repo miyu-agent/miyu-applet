@@ -1,14 +1,5 @@
-# 安装包里的核心、网页软件用哪一版（施工 DT-6）。升级：改 rev、推 step/ 分支跑三台的「打包」、出包手测，再打发版的 tag。
-# 写完整的提交号。核心要 CL-7 以后的（miyu web 转交给网页包里的程序），和 Cargo.toml 里托盘连核心用的 miyu-client 钉同一个
-# 提交（施工 AP-2）；网页照它的 main，不照核心 heads.toml 里钉的那一版。
-
-[core]
-repo = "miyu-agent/miyu"
-rev = "38a83e830dafad5c7362c9c16d66b039e3bc2fe8"
-
-[web]
-repo = "miyu-agent/miyu-web"
-rev = "9690babccedb68208028be8b3efb1c0733024a43"
+# 安装包另带的东西用哪一版（施工 AP-27 起只剩 PowerShell 7）：核心、网页、终端界面、托盘用哪一版由核心仓库的 heads.toml 管，
+# 安装包由核心的发版一次打出（核心 RL-8、RL-10）。
 
 # Windows 安装包带的 PowerShell 7（施工 AP-5，原来外壳的 DT-9；项目主人 2026-10-31 定：带官方 zip 版，模型在 5.1 上老写 `&&`）。
 # 核心先找资源目录的 pwsh\pwsh.exe（核心 SW-5）。照当前 LTS（7.6）的最新补丁；升级：改版本和两个校验值（官方发版说明里的

@@ -2,7 +2,7 @@
 
 这个仓库是 Miyu 的托盘程序 `miyu-applet`：只有托盘图标，没有窗口。界面都在网页里，托盘调主程序的 `miyu web` 用浏览器打开。核心在 [miyu-agent/miyu](https://github.com/miyu-agent/miyu)，网页在 [miyu-agent/miyu-web](https://github.com/miyu-agent/miyu-web)。
 
-桌面版的安装包由核心发版统一出：核心发版产出一份桌面版的暂存目录，`packaging/` 里的脚本照它把核心、网页和托盘打成各个系统的安装包。`pins.toml` 记着 Windows 安装包另带的 PowerShell 7 的版本和校验值，以及核心、网页两个钉住的提交。
+桌面版的安装包由核心发版统一出：核心发版产出一份桌面版的暂存目录，`packaging/` 里的脚本照它把核心、网页和托盘打成各个系统的安装包。`pins.toml` 只记着 Windows 安装包另带的 PowerShell 7 的版本和校验值；核心、网页、终端界面、托盘用哪一版由核心仓库的 `heads.toml` 管。这个仓库不再自己发版。
 
 ### 常用命令
 
