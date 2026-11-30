@@ -7,7 +7,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 TRIPLE = 'x86_64-unknown-linux-gnu'
 # 网页仓库 tools/pack-web.py 里列的页面（照网页 origin/main 的那一份）
 PAGES = ['index.html', 'manifest.webmanifest', 'distro.json', 'src', 'styles', 'packages', 'resources', 'vendor']
-PROGRAMS = ['miyu', 'miyu-sandbox', 'miyu-extract', 'miyu-watchdog', 'miyu-web', 'miyu-applet']
+PROGRAMS = ['miyu', 'miyu-sandbox', 'miyu-extract', 'miyu-watchdog', 'miyu-tui', 'miyu-web', 'miyu-applet']
 
 sys.path.insert(0, str(ROOT / 'packaging'))
 import stage  # noqa: E402
@@ -29,6 +29,8 @@ def desktop(root, skip=()):
         program(root / name)
     write(root / 'resources' / 'README.md')
     write(root / 'resources' / 'packages' / 'webui' / 'package.toml', '[package]\nid = "webui"\n')
+    if 'tui' not in skip:
+        write(root / 'resources' / 'packages' / 'tui' / 'package.toml', '[package]\nid = "tui"\n')
     for part, names in stage.LICENSES.items():
         for name in names:
             if f'{part}/{name}' in skip:
@@ -56,11 +58,12 @@ class StageFrom(unittest.TestCase):
             desktop(tmp / 'desktop-linux-x86_64')
             dist = self.staged(tmp / 'desktop-linux-x86_64', tmp)
             self.assertEqual(sorted(p.name for p in (dist / 'binaries').iterdir()),
-                             sorted(f'{n}-{TRIPLE}' for n in ('miyu', 'miyu-sandbox', 'miyu-extract', 'miyu-watchdog')))
+                             sorted(f'{n}-{TRIPLE}' for n in ('miyu', 'miyu-sandbox', 'miyu-extract', 'miyu-watchdog', 'miyu-tui')))
             got = files(dist / 'resources')
             for want in ('README.md', 'packages/webui/package.toml', 'packages/webui/bin/miyu-web', 'licenses/README.txt',
                          'licenses/miyu/LICENSES/Apache-2.0.txt', 'licenses/miyu-web/THIRD-PARTY-LICENSES.txt',
-                         'licenses/miyu-applet/LICENSE'):
+                         'licenses/miyu-applet/LICENSE', 'licenses/miyu-tui/THIRD-PARTY-LICENSES.txt',
+                         'packages/tui/package.toml'):
                 self.assertIn(want, got)
             self.assertNotIn('PowerShell', (dist / 'resources' / 'licenses' / 'README.txt').read_text())
             self.assertFalse((dist / 'install.toml').exists(), '只 Windows 带安装标记')
@@ -86,6 +89,24 @@ class StageFrom(unittest.TestCase):
             self.assertNotEqual(done.returncode, 0)
             self.assertIn('licenses/miyu-web/THIRD-PARTY-LICENSES.txt', done.stderr)
 
+    def test_the_desktop_bundle_needs_the_terminal_interface(self):
+        # 施工 AP-28：桌面版是全家桶，暂存目录里没有终端界面的包、程序、许可证的都停
+        for skip, said in (({'tui'}, 'packages/tui/package.toml'),
+                           ({'miyu-tui/LICENSE'}, 'licenses/miyu-tui/LICENSE')):
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp = pathlib.Path(tmp)
+                desktop(tmp / 'desktop', skip=skip)
+                done = run('stage.py', '--from', tmp / 'desktop', '--triple', TRIPLE, '--out', tmp / 'dist', '--applet-to', tmp / 'app')
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn(said, done.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            desktop(tmp / 'desktop')
+            (tmp / 'desktop' / 'miyu-tui').unlink()
+            done = run('stage.py', '--from', tmp / 'desktop', '--triple', TRIPLE, '--out', tmp / 'dist', '--applet-to', tmp / 'app')
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn('miyu-tui', done.stderr)
+
     def test_the_watchdog_is_staged_on_unix_only(self):
         # 核心 LW-28：看门的小程序只在 Unix 上带，Windows 上核心进作业对象
         self.assertIn('miyu-watchdog', stage.core_programs('x86_64-unknown-linux-gnu'))
@@ -105,6 +126,13 @@ def core(root):
     write(root / 'LICENSE')
     write(root / 'LICENSES' / 'Apache-2.0.txt')
     write(root / 'THIRD-PARTY-LICENSES.txt')
+
+
+def tui(root):
+    write(root / 'tui' / 'package.toml', '[package]\nid = "tui"\n')
+    write(root / 'LICENSE')
+    write(root / 'THIRD-PARTY-LICENSES.txt')
+    program(root / 'target' / 'release' / 'miyu-tui')
 
 
 def web(root, pages):
@@ -129,8 +157,9 @@ class DesktopStage(unittest.TestCase):
             tmp = pathlib.Path(tmp)
             core(tmp / 'core')
             web(tmp / 'web', pages)
+            tui(tmp / 'tui')
             program(tmp / 'app' / 'miyu-applet')
-            done = run('desktop_stage.py', '--core', tmp / 'core', '--web', tmp / 'web', '--triple', TRIPLE,
+            done = run('desktop_stage.py', '--core', tmp / 'core', '--web', tmp / 'web', '--tui', tmp / 'tui', '--triple', TRIPLE,
                        '--out', tmp / 'desktop', '--applet-built', tmp / 'app')
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertFalse((tmp / 'desktop' / 'resources' / 'packages' / 'webui' / 'bin').exists(), '程序平放，不进包')

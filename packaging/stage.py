@@ -3,11 +3,13 @@
 # 照 Tauri 打包工具要的样子放进 dist/。核心、网页、托盘三个程序都由核心的发版一次编好，这里不编、不取别的仓库。
 #
 # 暂存目录：产物 stage-desktop-<系统> 里的 stage-desktop-<系统>.tar（打成 tar 是为了保住执行位）解开的一层 desktop-<系统>/：
-#   miyu、miyu-sandbox、miyu-extract、miyu-watchdog（只 Unix）、miyu-web、miyu-applet  程序平放，Windows 带 .exe
-#   resources/                        核心登记了的资源，加网页包的文件夹 packages/webui/（不带 bin/）
-#   licenses/{miyu,miyu-web,miyu-applet}/  三份许可证和第三方许可证清单
+#   miyu、miyu-sandbox、miyu-extract、miyu-watchdog（只 Unix）、miyu-tui、miyu-web、miyu-applet  程序平放，Windows 带 .exe
+#   resources/                        核心登记了的资源，加网页包 packages/webui/、终端界面的包 packages/tui/（都不带 bin/）
+#   licenses/{miyu,miyu-tui,miyu-web,miyu-applet}/  四份许可证和第三方许可证清单
+# 桌面版是「全家桶」（2026-11-30 项目主人定，施工 AP-28）：macOS、Windows 的安装包另带终端界面，所以这里一定要有它。
 # 搭出来的：
-#   dist/binaries/<程序>-<目标三元组>[.exe]  核心的几个程序：Tauri 的 externalBin，装在托盘程序旁边，名字去掉三元组
+#   dist/binaries/<程序>-<目标三元组>[.exe]  核心的几个程序和终端界面 miyu-tui：Tauri 的 externalBin，装在托盘程序旁边（macOS 的
+#                                           Contents/MacOS/），名字去掉三元组；核心照 miyu 旁边找到 miyu-tui（packages.rs 的 locate）
 #   dist/resources/                         暂存的 resources/；网页程序放回 packages/webui/bin/；licenses/ 挪进来、加一份 README.txt；
 #                                           只 Windows：官方的 PowerShell 7 zip 版解开放 pwsh/（施工 AP-5），核心先找它
 #   dist/install.toml                       只 Windows：channel = "msi"，装在 miyu.exe 旁边，核心的 miyu upgrade 照它认是 MSI 装的
@@ -23,10 +25,14 @@ CORE_PROGRAMS = ['miyu', 'miyu-sandbox', 'miyu-extract']
 UNIX_PROGRAMS = ['miyu-watchdog']
 # 网页包的编号，也是资源目录 packages/ 下那个文件夹的名字。
 WEB_PACKAGE = 'webui'
-# 三份许可证：暂存目录 licenses/ 下要有的（施工 AP-5：缺一份就不出包）。
+# 终端界面的包的编号（施工 AP-28）：程序 miyu-tui 和核心的程序一样放在 miyu 旁边，不进 packages/tui/bin/。
+TUI_PACKAGE = 'tui'
+TUI_PROGRAM = 'miyu-tui'
+# 四份许可证：暂存目录 licenses/ 下要有的（施工 AP-5：缺一份就不出包；AP-28 加终端界面那一份）。
 LICENSES = {
     'miyu-applet': ['LICENSE', 'THIRD-PARTY-LICENSES.txt'],
     'miyu': ['LICENSE', 'LICENSES', 'THIRD-PARTY-LICENSES.txt'],
+    'miyu-tui': ['LICENSE', 'THIRD-PARTY-LICENSES.txt'],
     'miyu-web': ['LICENSE', 'THIRD-PARTY-LICENSES.txt'],
 }
 # MSI 装法的安装标记（核心 internal/blueprint/cli/upgrade.md「安装标记」）。
@@ -36,6 +42,11 @@ INSTALL_TOML = '# Installed from the Miyu desktop MSI.\nchannel = "msi"\n'
 def core_programs(triple):
     """这个目标的安装包带核心的哪几个程序。"""
     return CORE_PROGRAMS + ([] if 'windows' in triple else UNIX_PROGRAMS)
+
+
+def bundled_programs(triple):
+    """放进 externalBin 的程序：核心的几个，加终端界面（施工 AP-28）。"""
+    return core_programs(triple) + [TUI_PROGRAM]
 
 
 def opened(source, scratch):
@@ -96,6 +107,7 @@ LICENSES_README = """Licenses of the software in this Miyu package.
 miyu-applet/   the tray app (miyu-applet): LICENSE (AGPL-3.0-or-later) and THIRD-PARTY-LICENSES.txt
 miyu/       the core (miyu, miyu-sandbox, miyu-extract and these resources): LICENSE (AGPL-3.0-or-later),
             LICENSES/ (Apache-2.0 for the parts listed in the core's README) and THIRD-PARTY-LICENSES.txt
+miyu-tui/   the terminal interface (miyu-tui, packages/tui): LICENSE (AGPL-3.0-or-later) and THIRD-PARTY-LICENSES.txt
 miyu-web/   the web app (packages/webui): LICENSE (AGPL-3.0-or-later) and THIRD-PARTY-LICENSES.txt
 """
 
@@ -130,10 +142,12 @@ def main():
         shutil.rmtree(out)
     with tempfile.TemporaryDirectory() as scratch:
         stage = opened(args.source.resolve(), pathlib.Path(scratch))
-        for name in core_programs(args.triple):
+        for name in bundled_programs(args.triple):
             copy_program(stage, name, exe, out / 'binaries' / f'{name}-{args.triple}{exe}')
         resources = out / 'resources'
         shutil.copytree(stage / 'resources', resources)
+        if not (resources / 'packages' / TUI_PACKAGE / 'package.toml').is_file():
+            sys.exit(f'暂存目录的资源里没有 packages/{TUI_PACKAGE}/package.toml：桌面版要带终端界面（施工 AP-28）')
         package = resources / 'packages' / WEB_PACKAGE
         if not (package / 'package.toml').is_file():
             sys.exit(f'暂存目录的资源里没有 packages/{WEB_PACKAGE}/package.toml')

@@ -6,7 +6,9 @@
 # 网页包的文件夹照网页仓库 tools/pack-web.py 装好的样子：清单照原样（version 要和网页的工作区版本一样，没写的补上），
 # web.json、matugen/ 原样，许可证（仓库根的 LICENSE、webui/ 的第三方许可证清单）放包的根上，pages/ 是 web-demo 里给浏览器的
 # 那几样（照 pack-web.py 列的 PAGES，审计 #082），程序不放进去（平放在暂存目录的顶上，stage.py 放回 bin/）。
-#   python3 packaging/desktop_stage.py --core <核心检出> --web <网页检出> --triple <三元组> --out stage/desktop
+# 终端界面（施工 AP-28，桌面版是全家桶）：程序 miyu-tui 平放；仓库的 tui/ 加根上的 LICENSE、THIRD-PARTY-LICENSES.txt 放进
+# resources/packages/tui/（同核心 heads.toml 写的搭法）。
+#   python3 packaging/desktop_stage.py --core <核心检出> --web <网页检出> --tui <终端检出> --triple <三元组> --out stage/desktop
 import argparse, ast, pathlib, re, shutil, sys, tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -76,10 +78,12 @@ def main():
     ap = argparse.ArgumentParser(description='过渡用：搭一份桌面版暂存目录')
     ap.add_argument('--core', required=True, type=pathlib.Path, help='核心的检出')
     ap.add_argument('--web', required=True, type=pathlib.Path, help='网页的检出')
+    ap.add_argument('--tui', required=True, type=pathlib.Path, help='终端界面的检出')
     ap.add_argument('--triple', required=True)
     ap.add_argument('--out', required=True, type=pathlib.Path)
     ap.add_argument('--core-built', type=pathlib.Path, help='核心编好的程序在哪，不写照 <核心检出>/target/release')
     ap.add_argument('--web-built', type=pathlib.Path, help='网页软件编好的程序在哪，不写照 <网页检出>/target/release')
+    ap.add_argument('--tui-built', type=pathlib.Path, help='终端界面编好的程序在哪，不写照 <终端检出>/target/release')
     ap.add_argument('--applet-built', type=pathlib.Path, default=ROOT / 'target' / 'release', help='托盘程序编好在哪')
     args = ap.parse_args()
 
@@ -92,10 +96,16 @@ def main():
         copy(core_built / f'{name}{exe}', out / f'{name}{exe}')
     copy((args.web_built or args.web / 'target' / 'release') / f'miyu-web{exe}', out / f'miyu-web{exe}')
     copy(args.applet_built / f'miyu-applet{exe}', out / f'miyu-applet{exe}')
+    tui_built = args.tui_built or args.tui / 'target' / 'release'
+    copy(tui_built / f'{stage.TUI_PROGRAM}{exe}', out / f'{stage.TUI_PROGRAM}{exe}')
     shutil.copytree(args.core / 'resources', out / 'resources')
     web_package(args.web, out / 'resources' / 'packages' / WEB_PACKAGE)
+    tui = out / 'resources' / 'packages' / stage.TUI_PACKAGE
+    copy(args.tui / stage.TUI_PACKAGE, tui)
+    for name in ('LICENSE', 'THIRD-PARTY-LICENSES.txt'):
+        copy(args.tui / name, tui / name)
     licenses = out / 'licenses'
-    for part, root in (('miyu-applet', ROOT), ('miyu', args.core), ('miyu-web', args.web)):
+    for part, root in (('miyu-applet', ROOT), ('miyu', args.core), ('miyu-tui', args.tui), ('miyu-web', args.web)):
         for name in stage.LICENSES[part]:
             src = root / (f'{WEB_PACKAGE}/{name}' if part == 'miyu-web' and name != 'LICENSE' else name)
             copy(src, licenses / part / name)

@@ -10,6 +10,8 @@ mod app;
 #[cfg(test)]
 mod argv;
 mod autostart;
+#[cfg(any(target_os = "macos", test))]
+mod cli_link;
 mod extras;
 mod folder;
 mod icon;

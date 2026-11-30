@@ -71,6 +71,7 @@
      - 「开机时启动」：打勾的开关（Windows 照当前用户的 `Run` 注册表项，值名 `Miyu`；macOS 照登录项 `SMAppService`；Linux 照 `~/.config/autostart/miyu-applet.desktop`，照 `XDG_CONFIG_HOME`）。开机起来的带 `--autostart`，不开浏览器，只常驻。托盘是照 `MIYU_HOME` 指的数据根起来的（不在默认的 `~/.miyu`），打开开关时把它一起写进去，开机照同一个数据根起：三个平台的启动项都在程序后面写 `--home <数据根>`（同点了通知照网址拉起时那一个参数），Windows 的 `Run` 项也带得上（施工 AP-14、AP-17，2026-11-07 项目主人装来试用时，数据根在 `~/.cache/miyu-tui-home`，开机会连到旧版的 `~/.miyu`；AP-14 先用环境变量做了 Linux、macOS，AP-17 换成参数，三个平台一个写法）。托盘自己是照 `--home` 或者 `MIYU_HOME` 起来的才写，默认的不写。
        - macOS 实际用的是用户的 LaunchAgent（`~/Library/LaunchAgents/io.github.miyu-agent.miyu-applet.plist`，`RunAtLoad`，只在图形登录时起；AP-2）：`SMAppService` 要调 Objective-C 的接口（仓库 `forbid(unsafe_code)`），还要装成签过名的 `.app` 才认。系统设置的「登录项」里一样看得到、关得掉。
        - 打勾照现在真的开着没有：点了照反过来设，设完再读一遍；设不成的弹一句。Linux 上文件里写了 `Hidden=true`（桌面环境的设置里关掉的）算关着。
+     - 「安装命令行工具…」（只 macOS，AP-28，2026-11-30 项目主人定，照 VS Code 的「Install 'code' command in PATH」）：`PATH` 和 `/opt/homebrew/bin`、`/usr/local/bin` 里有 Homebrew 装的 `miyu`（真实位置在 `/opt/homebrew/` 下或 `Cellar/` 里）的，说「你已经用 Homebrew 装了 miyu，终端里会用它」，不另链；`/usr/local/bin/miyu` 已经指向 `Miyu.app` 里的 `miyu` 的说已安装；是一个不是链接的文件的不覆盖、说一句；别的用系统的管理员密码框（`osascript` 的 `do shell script … with administrator privileges`）跑 `mkdir -p /usr/local/bin && ln -sfn <Miyu.app 里的 miyu> /usr/local/bin/miyu`，密码框点取消的不说话（`src/cli_link.rs`）。Linux、Windows 不出这一项（Windows 由 MSI 的「添加到 PATH」管）。
      - 「打开日志所在的文件夹」：核心、网页、托盘的日志都在那里（数据根的 `var/log/`），出了问题照它查。还没有的（核心没起过）弹一句「还没有日志」，不替核心建。
    - **检查更新、关于、退出**：
      - 「检查更新…」（施工 AP-26，2026-11-30 项目主人定 D-9：只在菜单里点了才查，不定时查）：托盘自己不下载、不装，交给主程序（核心 UP-6，核心蓝图 `cli/upgrade.md`「只看不升」「托盘发起的」）。后台线程里跑 `miyu upgrade --check --format json`（托盘自己是预发布版的另加 `--prerelease`），最多等 60 秒，读那一行的 `current`、`latest`、`self`、`command`：
@@ -104,16 +105,18 @@
 
 | 平台 | 安装包 | 应用菜单里那一项 |
 |---|---|---|
-| Windows | 64 位 MSI（中、英、日），装进 `Program Files\Miyu\`，带官方 PowerShell 7 的 zip 版（DT-9）、许可证（DT-7）；`miyu.exe` 旁边放安装标记 `install.toml`（`channel = "msi"`，核心的 `miyu upgrade` 照它认装法）；不往 `PATH` 里加东西（桌面版不带终端） | 开始菜单「Miyu」，指向 `miyu-applet.exe`（图形子系统，不闪命令行窗口） |
-| macOS | dmg，`Miyu.app`，`LSUIElement`（不占程序坞，只在菜单栏） | 「应用程序」里的 Miyu |
+| Windows | 64 位 MSI（中、英、日），只装给当前用户（AP-28，2026-11-30 项目主人定：装卸都不要 UAC），装进 `%LOCALAPPDATA%\Programs\Miyu Desktop\`（`%LOCALAPPDATA%\Programs\Miyu\` 是安装脚本的；开始菜单、「设置 → 应用」里的名字照旧是 Miyu），带官方 PowerShell 7 的 zip 版（DT-9）、许可证（DT-7）；`miyu.exe` 旁边放安装标记 `install.toml`（`channel = "msi"`，核心的 `miyu upgrade` 照它认装法）；安装界面选完位置以后一页「添加到 PATH」的勾选框，默认勾上，把安装目录加到当前用户的 `PATH`（HKCU），卸载时去掉 | 开始菜单「Miyu」，指向 `miyu-applet.exe`（图形子系统，不闪命令行窗口） |
+| macOS | dmg，`Miyu.app`，`LSUIElement`（不占程序坞，只在菜单栏）；`Contents/MacOS/` 里有 `miyu`、`miyu-tui`，终端里要用的点托盘菜单「安装命令行工具…」（AP-28） | 「应用程序」里的 Miyu |
 | Linux | deb、rpm、pacman 包都由核心仓库打（核心施工 RL-9，nfpm、makepkg），桌面版是 `miyu-agent-desktop`；托盘零件包 `miyu-applet-<版本>-linux-<架构>.tar.gz` 也由核心打，用这个仓库的 `packaging/linux/miyu-applet.desktop`（模板，填 `{{exec}}`、`{{icon}}`、`{{categories}}`）和 `icons/{32x32,128x128,256x256}.png`，这几样要留着 | `miyu-applet.desktop`（`Exec=miyu-applet`） |
 
-上面这几种都是完整的：带核心和网页，装上就能用（核心设计 59）。只装托盘的包不再单出（原来的 AP-11：macOS 的 zip、Linux 的 tar.gz 由这个仓库打；Homebrew 的 cask 改成直接用 dmg）。托盘照 `PATH` 找系统装的 `miyu`；macOS 从访达、开机启动拉起的图形程序 `PATH` 只有 `/usr/bin:/bin:/usr/sbin:/sbin`，`PATH` 里也没有的先看家目录下安装脚本装的 `~/.local/lib/miyu/`、`~/.local/bin/`（AP-19），再看 `/opt/homebrew/bin`、`/usr/local/bin`（`src/program.rs`）。完整的包里核心就在托盘旁边，先找到它。
+上面这几种都是完整的：带核心和网页，装上就能用（核心设计 59）；macOS、Windows 的是「全家桶」，另带终端界面（AP-28，2026-11-30 项目主人定，照 Mac、Windows 用户的习惯），Linux 的桌面版不带（终端版另装）。只装托盘的包不再单出（原来的 AP-11：macOS 的 zip、Linux 的 tar.gz 由这个仓库打；Homebrew 的 cask 改成直接用 dmg）。托盘照 `PATH` 找系统装的 `miyu`；macOS 从访达、开机启动拉起的图形程序 `PATH` 只有 `/usr/bin:/bin:/usr/sbin:/sbin`，`PATH` 里也没有的先看家目录下安装脚本装的 `~/.local/lib/miyu/`、`~/.local/bin/`（AP-19），再看 `/opt/homebrew/bin`、`/usr/local/bin`（`src/program.rs`）。完整的包里核心就在托盘旁边，先找到它。
 
 `stage.py --from` 的进出（AP-25）：
 
-- 吃的：`desktop-<系统>/`（或者装着它的 `stage-desktop-<系统>.tar`，核心打成 tar 是为了保住执行位）。程序平放：`miyu`、`miyu-sandbox`、`miyu-extract`、`miyu-watchdog`（只 Unix）、`miyu-web`、`miyu-applet`（Windows 带 `.exe`）；`resources/` 是核心的资源加网页包 `packages/webui/`（不带 `bin/`）；`licenses/{miyu,miyu-web,miyu-applet}/` 三份许可证。
-- 出的：`dist/binaries/<程序>-<三元组>` 是核心的几个程序（`externalBin`）；`dist/resources/` 是暂存的资源，网页程序放回 `packages/webui/bin/`，`licenses/` 挪进来加 `README.txt`，Windows 另解 PowerShell 7 进 `pwsh/`（版本、校验值照 `pins.toml` 的 `[pwsh]`）；Windows 另出 `dist/install.toml`（`windows.json` 的 `resources` 把它装到安装目录的根上，和 `miyu.exe` 一起）；托盘程序放到 `target/release/`，`tauri bundle` 照 `mainBinaryName` 从那里拿。缺程序、缺许可证、资源里没有网页包的停，不出包。
+- 吃的：`desktop-<系统>/`（或者装着它的 `stage-desktop-<系统>.tar`，核心打成 tar 是为了保住执行位）。程序平放：`miyu`、`miyu-sandbox`、`miyu-extract`、`miyu-watchdog`（只 Unix）、`miyu-tui`、`miyu-web`、`miyu-applet`（Windows 带 `.exe`）；`resources/` 是核心的资源加网页包 `packages/webui/`、终端界面的包 `packages/tui/`（都不带 `bin/`）；`licenses/{miyu,miyu-tui,miyu-web,miyu-applet}/` 四份许可证。
+- 出的：`dist/binaries/<程序>-<三元组>` 是核心的几个程序和终端界面 `miyu-tui`（`externalBin`：装在 `miyu` 旁边，macOS 是 `Contents/MacOS/`；核心照 `miyu` 旁边找到 `miyu-tui`，所以不像网页那样放回 `packages/tui/bin/`，AP-28）；`dist/resources/` 是暂存的资源，网页程序放回 `packages/webui/bin/`，`licenses/` 挪进来加 `README.txt`，Windows 另解 PowerShell 7 进 `pwsh/`（版本、校验值照 `pins.toml` 的 `[pwsh]`）；Windows 另出 `dist/install.toml`（`windows.json` 的 `resources` 把它装到安装目录的根上，和 `miyu.exe` 一起）；托盘程序放到 `target/release/`，`tauri bundle` 照 `mainBinaryName` 从那里拿。缺程序、缺许可证、资源里没有网页包或终端界面的包的停，不出包。
+
+Windows 的 MSI 用自己的模板 `packaging/windows/main.wxs`（AP-28，照 tauri-cli 2.12.4 自带的那一份改四处，开头注释写着）：不写 `InstallScope`、写 `InstallPrivileges="limited"` 和 `ALLUSERS=2`、`MSIINSTALLPERUSER=1`，这样 `ProgramFiles64Folder` 是 `%LOCALAPPDATA%\Programs`、开始菜单和桌面是当前用户的，装卸都不要管理员；记安装位置的注册表键换成 `Software\miyu-agent\Miyu Desktop`。「添加到 PATH」在 `packaging/windows/path.wxs`：选安装位置那一页之后插一页勾选框（属性 `ADDTOPATH`，默认 `1`），勾上的装一个只写 `HKCU\Environment` 的组件（`Environment` 表 `=-PATH`、`[~];[INSTALLDIR]`），卸载时去掉；`/passive` 装（`miyu upgrade` 交给 `msiexec` 的）照默认勾上。三种语言的字在 `packaging/windows/<语言>.wxl`。原来装给所有人的旧版（rc.5 及以前）和新版的安装范围不同，`MajorUpgrade` 换不掉它，要人自己卸。
 - 过渡（AP-27 撤）：核心的发版接手以前，这个仓库自己的「打包」流水线照钉的核心、网页编好，用 `packaging/desktop_stage.py` 照上面的样子搭一份暂存目录，再走 `stage.py --from`，只打 macOS、Windows 两种，不再打 Linux 的包和只装托盘的包。
 
 安装包里不再有网页视图，Linux 上不再要 WebKitGTK。

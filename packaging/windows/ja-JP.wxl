@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 安装界面里 Miyu 自己加的字（施工 AP-28，path.wxs 的那一页）。Tauri 的打包工具照 windows.json 的 wix.language 读它，再补上它自己的默认字。 -->
+<WixLocalization Culture="ja-jp" Codepage="932" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="MiyuPathTitle">PATH に追加</String>
+  <String Id="MiyuPathDescription">コマンドラインで miyu と miyu-tui を使います。</String>
+  <String Id="MiyuAddToPath">インストール先を現在のユーザーの PATH に追加する（ターミナルで miyu を直接実行できます）</String>
+</WixLocalization>

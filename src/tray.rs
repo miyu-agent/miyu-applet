@@ -6,7 +6,7 @@
 //! 4. 软件包挂的入口（核心 TR-2，施工 AP-3）：一个包一行，一个都没有的不出这一组；
 //! 5. 局域网（施工 AP-3）：「局域网访问」（打勾；只在运行中能点），开着时多一行「在手机上打开…」；核心说不认 `web.listen` 的、
 //!    还没连上过的不出这一组；
-//! 6. 「开机时启动」（打勾）、「打开日志所在的文件夹」；
+//! 6. 「开机时启动」（打勾）、「打开日志所在的文件夹」、「安装命令行工具…」（只 macOS，施工 AP-28）；
 //! 7. 「检查更新…」（施工 AP-26）、「关于 Miyu」、「退出 Miyu」（带图标；macOS 带 ⌘Q）。
 //!
 //! 点图标：Windows、Linux 左键「打开网页界面」、右键出菜单；macOS 点了出菜单。Linux 上托盘库走 ksni 后端（施工 AP-3）：直接说
@@ -34,6 +34,9 @@ pub mod id {
     pub const AUTOSTART: &str = "autostart";
     pub const LOGS: &str = "logs";
     pub const UPDATE: &str = "update";
+    /// 安装命令行工具（施工 AP-28）：只在 macOS 出。
+    #[cfg(target_os = "macos")]
+    pub const CLI: &str = "cli";
     pub const ABOUT: &str = "about";
     pub const QUIT: &str = "quit";
     /// 软件包挂的入口：后面接包的编号。
@@ -113,6 +116,8 @@ fn menu(text: &Text, autostart: bool, extras: &Extras) -> Result<(Menu, Items), 
     );
     let logs = MenuItem::with_id(id::LOGS, text.get(key::LOGS), true, None);
     let update = MenuItem::with_id(id::UPDATE, text.get(key::UPDATE), true, None);
+    #[cfg(target_os = "macos")]
+    let cli = MenuItem::with_id(id::CLI, text.get(crate::cli_link::key::MENU), true, None);
     let about = MenuItem::with_id(id::ABOUT, text.get(key::ABOUT), true, None);
     let quit = IconMenuItem::with_id(
         id::QUIT,
@@ -162,6 +167,10 @@ fn menu(text: &Text, autostart: bool, extras: &Extras) -> Result<(Menu, Items), 
         menu.append(&separator()),
         menu.append(&autostart_item),
         menu.append(&logs),
+    ]);
+    #[cfg(target_os = "macos")]
+    added.push(menu.append(&cli));
+    added.extend([
         menu.append(&separator()),
         menu.append(&update),
         menu.append(&about),

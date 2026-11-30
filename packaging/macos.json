@@ -12,6 +12,7 @@
       "dist/binaries/miyu",
       "dist/binaries/miyu-sandbox",
       "dist/binaries/miyu-extract",
+      "dist/binaries/miyu-tui",
       "dist/binaries/miyu-watchdog"
     ],
     "macOS": {
