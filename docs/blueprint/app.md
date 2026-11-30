@@ -109,7 +109,7 @@
 | macOS | dmg，`Miyu.app`，`LSUIElement`（不占程序坞，只在菜单栏）；`Contents/MacOS/` 里有 `miyu`、`miyu-tui`，终端里要用的点托盘菜单「安装命令行工具…」（AP-28） | 「应用程序」里的 Miyu |
 | Linux | deb、rpm、pacman 包都由核心仓库打（核心施工 RL-9，nfpm、makepkg），桌面版是 `miyu-agent-desktop`；托盘零件包 `miyu-applet-<版本>-linux-<架构>.tar.gz` 也由核心打，用这个仓库的 `packaging/linux/miyu-applet.desktop`（模板，填 `{{exec}}`、`{{icon}}`、`{{categories}}`）和 `icons/{32x32,128x128,256x256}.png`，这几样要留着 | `miyu-applet.desktop`（`Exec=miyu-applet`） |
 
-上面这几种都是完整的：带核心和网页，装上就能用（核心设计 59）；macOS、Windows 的是「全家桶」，另带终端界面（AP-28，2026-11-30 项目主人定，照 Mac、Windows 用户的习惯），Linux 的桌面版不带（终端版另装）。只装托盘的包不再单出（原来的 AP-11：macOS 的 zip、Linux 的 tar.gz 由这个仓库打；Homebrew 的 cask 改成直接用 dmg）。托盘照 `PATH` 找系统装的 `miyu`；macOS 从访达、开机启动拉起的图形程序 `PATH` 只有 `/usr/bin:/bin:/usr/sbin:/sbin`，`PATH` 里也没有的先看家目录下安装脚本装的 `~/.local/lib/miyu/`、`~/.local/bin/`（AP-19），再看 `/opt/homebrew/bin`、`/usr/local/bin`（`src/program.rs`）。完整的包里核心就在托盘旁边，先找到它。
+上面这几种都是完整的：带核心和网页，装上就能用（核心设计 59）；macOS、Windows 的是「全家桶」，另带终端界面（AP-28，2026-11-30 项目主人定，照 Mac、Windows 用户的习惯），Linux 的桌面版不带（终端版另装）。只装托盘的包不再单出（原来的 AP-11：macOS 的 zip、Linux 的 tar.gz 由这个仓库打；Homebrew 的 cask 改成直接用 dmg）。托盘照 `PATH` 找系统装的 `miyu`；macOS 从访达、开机启动拉起的图形程序 `PATH` 只有 `/usr/bin:/bin:/usr/sbin:/sbin`，`PATH` 里也没有的先看家目录下安装脚本装的 `~/.local/lib/miyu/current/`（核心 UP-8 起一版一个目录，`current` 指向正在用的那一版）、`~/.local/bin/`（AP-19），再看 `/opt/homebrew/bin`、`/usr/local/bin`（`src/program.rs`）。完整的包里核心就在托盘旁边，先找到它。
 
 `stage.py --from` 的进出（AP-25）：
 

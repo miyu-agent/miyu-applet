@@ -58,7 +58,8 @@ pub fn locate(
 }
 
 /// `PATH` 里也没有时再看的几个目录：macOS 从访达、开机启动拉起的图形程序，`PATH` 只有 `/usr/bin:/bin:/usr/sbin:/sbin`。先看家目录下
-/// 安装脚本装的地方（核心 `packaging/install.sh`：程序在 `~/.local/lib/miyu/miyu`，`~/.local/bin/miyu` 链过去；AP-19，2026-11-10 项目主人：
+/// 安装脚本装的地方（核心 `packaging/install.sh`：核心 UP-8、RL-11 起一版一个目录，程序在 `~/.local/lib/miyu/current/miyu`
+/// （`current` 链到 `releases/<版本>`），`~/.local/bin/miyu` 链过去；AP-19，2026-11-10 项目主人：
 /// Mac 上照安装脚本装的，托盘找不到主程序），再看 Homebrew 装的 `miyu`（只装托盘的 `.app` 配 Homebrew 的 miyu-core，施工 AP-11）的前缀。
 /// 完整的安装包里核心就在托盘旁边，轮不到这里。Linux 从桌面、开机启动拉起的 `PATH` 也不一定带 `~/.local/bin`，家目录这两处照样看。
 fn fallback_dirs(home: Option<&Path>) -> Vec<PathBuf> {
@@ -67,7 +68,7 @@ fn fallback_dirs(home: Option<&Path>) -> Vec<PathBuf> {
         return dirs;
     }
     if let Some(home) = home.filter(|home| home.is_absolute()) {
-        dirs.push(home.join(".local/lib/miyu"));
+        dirs.push(home.join(".local/lib/miyu/current"));
         dirs.push(home.join(".local/bin"));
     }
     if cfg!(target_os = "macos") {

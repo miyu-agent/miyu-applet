@@ -134,7 +134,7 @@ fn the_fallback_dirs_are_searched_in_order_after_the_path() {
     assert_eq!(in_dirs(&[], |_| true), None);
 }
 
-/// 安装脚本装在家目录下（`~/.local/lib/miyu/miyu`，`~/.local/bin/miyu` 链过去）：从访达拉起、`PATH` 里没有的也找得到，先于 Homebrew
+/// 安装脚本装在家目录下（`~/.local/lib/miyu/current/miyu`，核心 UP-8 的版本目录；`~/.local/bin/miyu` 链过去）：从访达拉起、`PATH` 里没有的也找得到，先于 Homebrew
 /// 的前缀（AP-19）；家目录不是绝对路径的不看。Windows 上不看这几处。
 #[test]
 fn the_install_script_places_under_home_come_first() {
@@ -144,7 +144,7 @@ fn the_install_script_places_under_home_come_first() {
         assert!(dirs.is_empty());
         return;
     }
-    assert_eq!(dirs[0], home.join(".local/lib/miyu"));
+    assert_eq!(dirs[0], home.join(".local/lib/miyu/current"));
     assert_eq!(dirs[1], home.join(".local/bin"));
     let brew = dirs
         .iter()
