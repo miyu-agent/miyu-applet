@@ -95,21 +95,21 @@
 
 ### 装在哪
 
-照原来外壳 DT-6、DT-7、DT-9 的打包流水线（`pins.toml` 钉核心、网页，`packaging/stage.py` 搭内容），换掉的只有程序：
+安装包由核心仓库的发版一次打出（施工 AP-25，2026-11-30 打包施工单 v2：托盘进核心的 `heads.toml`，核心的 `release.yml` 编核心、网页、托盘三个程序，搭好桌面版暂存目录 `desktop-<系统>/`，核心施工 RL-8）。这个仓库只出打包的配置和 `packaging/stage.py --from <暂存目录>`：把暂存目录摆成 Tauri 打包工具要的样子，Tauri 的打包工具照 `packaging/{macos,windows}.json` 打 dmg、MSI（核心施工 RL-10 在核心的流水线里跑）。
 
 | 平台 | 安装包 | 应用菜单里那一项 |
 |---|---|---|
-| Windows | 64 位 MSI（中、英、日），装进 `Program Files\Miyu\`，带官方 PowerShell 7 的 zip 版（DT-9）、许可证（DT-7） | 开始菜单「Miyu」，指向 `miyu-applet.exe`（图形子系统，不闪命令行窗口） |
+| Windows | 64 位 MSI（中、英、日），装进 `Program Files\Miyu\`，带官方 PowerShell 7 的 zip 版（DT-9）、许可证（DT-7）；`miyu.exe` 旁边放安装标记 `install.toml`（`channel = "msi"`，核心的 `miyu upgrade` 照它认装法）；不往 `PATH` 里加东西（桌面版不带终端） | 开始菜单「Miyu」，指向 `miyu-applet.exe`（图形子系统，不闪命令行窗口） |
 | macOS | dmg，`Miyu.app`，`LSUIElement`（不占程序坞，只在菜单栏） | 「应用程序」里的 Miyu |
-| Linux | deb、rpm（AUR、Homebrew 的包由核心仓库的 `packaging/` 写，网页 `miyu-webui`、托盘 `miyu-applet` 各自成包，核心设计 60；2026-11-05 起托盘仓库不再带 PKGBUILD） | `miyu.desktop`（`Exec=miyu-applet`） |
+| Linux | deb、rpm、pacman 包都由核心仓库打（核心施工 RL-9，nfpm、makepkg），桌面版是 `miyu-agent-desktop`；托盘零件包 `miyu-applet-<版本>-linux-<架构>.tar.gz` 也由核心打，用这个仓库的 `packaging/linux/miyu-applet.desktop`（模板，填 `{{exec}}`、`{{icon}}`、`{{categories}}`）和 `icons/{32x32,128x128,256x256}.png`，这几样要留着 | `miyu-applet.desktop`（`Exec=miyu-applet`） |
 
+上面这几种都是完整的：带核心和网页，装上就能用（核心设计 59）。只装托盘的包不再单出（原来的 AP-11：macOS 的 zip、Linux 的 tar.gz 由这个仓库打；Homebrew 的 cask 改成直接用 dmg）。托盘照 `PATH` 找系统装的 `miyu`；macOS 从访达、开机启动拉起的图形程序 `PATH` 只有 `/usr/bin:/bin:/usr/sbin:/sbin`，`PATH` 里也没有的先看家目录下安装脚本装的 `~/.local/lib/miyu/`、`~/.local/bin/`（AP-19），再看 `/opt/homebrew/bin`、`/usr/local/bin`（`src/program.rs`）。完整的包里核心就在托盘旁边，先找到它。
 
-上面这几种都是完整的：带核心和网页，装上就能用（核心设计 59），和系统源的 `miyu-core` 写冲突。另出只装托盘的包（施工 AP-11，2026-11-05 core1，给系统源用：AUR 的 `miyu-applet` 依赖 `miyu-core`、`miyu-webui`，Homebrew 的 cask 依赖 formula 的 `miyu-core`、`miyu-webui`；不从源码编），进同一个发版：
+`stage.py --from` 的进出（AP-25）：
 
-- Linux x86_64、aarch64：`miyu-applet-<版本>-linux-<架构>.tar.gz`（`packaging/solo.py`），一层 `miyu-applet-<版本>-linux-<架构>/` 照 `/usr` 摆：`bin/miyu-applet`、`share/applications/miyu-applet.desktop`、`share/icons/hicolor/{32x32,128x128,256x256}/apps/miyu-applet.png`、`share/licenses/miyu-applet/`（托盘自己的 `LICENSE`、第三方许可证清单）。
-- macOS：`miyu-applet-<版本>-macos-aarch64.zip`，里面是只装托盘的 `Miyu.app`（`packaging/macos-solo.json`：不带核心的程序和资源，`LSUIElement` 照旧，`Resources/licenses/` 托盘自己的两份）。
-- 托盘照 `PATH` 找系统装的 `miyu`；macOS 从访达、开机启动拉起的图形程序 `PATH` 只有 `/usr/bin:/bin:/usr/sbin:/sbin`，`PATH` 里也没有的先看家目录下安装脚本装的 `~/.local/lib/miyu/`、`~/.local/bin/`（AP-19，2026-11-10 项目主人：Mac 上照安装脚本装的，托盘找不到主程序；Linux 也看这两处），再看 `/opt/homebrew/bin`、`/usr/local/bin`（`src/program.rs`）。完整的包里核心就在托盘旁边，先找到它，两种包不打架。
-- 发版附件另带 `SHA256SUMS`（全部附件）。和完整的包一样没签名。
+- 吃的：`desktop-<系统>/`（或者装着它的 `stage-desktop-<系统>.tar`，核心打成 tar 是为了保住执行位）。程序平放：`miyu`、`miyu-sandbox`、`miyu-extract`、`miyu-watchdog`（只 Unix）、`miyu-web`、`miyu-applet`（Windows 带 `.exe`）；`resources/` 是核心的资源加网页包 `packages/webui/`（不带 `bin/`）；`licenses/{miyu,miyu-web,miyu-applet}/` 三份许可证。
+- 出的：`dist/binaries/<程序>-<三元组>` 是核心的几个程序（`externalBin`）；`dist/resources/` 是暂存的资源，网页程序放回 `packages/webui/bin/`，`licenses/` 挪进来加 `README.txt`，Windows 另解 PowerShell 7 进 `pwsh/`（版本、校验值照 `pins.toml` 的 `[pwsh]`）；Windows 另出 `dist/install.toml`（`windows.json` 的 `resources` 把它装到安装目录的根上，和 `miyu.exe` 一起）；托盘程序放到 `target/release/`，`tauri bundle` 照 `mainBinaryName` 从那里拿。缺程序、缺许可证、资源里没有网页包的停，不出包。
+- 过渡（AP-27 撤）：核心的发版接手以前，这个仓库自己的「打包」流水线照钉的核心、网页编好，用 `packaging/desktop_stage.py` 照上面的样子搭一份暂存目录，再走 `stage.py --from`，只打 macOS、Windows 两种，不再打 Linux 的包和只装托盘的包。
 
 安装包里不再有网页视图，Linux 上不再要 WebKitGTK。
 
@@ -119,7 +119,7 @@
 - PowerShell 7（只 Windows）：官方 zip 版，版本和两个 SHA256 钉在 `pins.toml` 的 `[pwsh]`（7.6.9，7.6 是 LTS），打包时下载、核对，解进资源目录的 `pwsh\`，核心先找它（核心 SW-5）；MSI 装卸前停进程的名单有它。
 - `miyu-applet.exe` 的图标和名字：`build.rs` 编给 Windows 时用 `embed-resource` 把 `icons/icon.ico` 和版本信息（文件说明、产品名称「Miyu」）编进程序，资源管理器、任务管理器里是 Miyu 的图标和名字。release 照旧 `windows_subsystem = "windows"`（`src/main.rs`）。
 - macOS：`packaging/macos/Info.plist` 写 `LSUIElement = true`，经 `macos.json` 的 `infoPlist` 并进 `Miyu.app` 的 `Info.plist`；运行时另设 `Accessory`（AP-2）。
-- deb、rpm：Tauri 的打包工具总加 WebKitGTK 的依赖，打完由 `packaging/drop-webkit.py` 去掉（只改依赖，文件不动）；GTK 3 照旧要；不再要 bubblewrap（核心施工 LV-5 起 Linux 沙盒只用 Landlock，2026-11-14 三平台摸底查出包还写着它，去掉）。
+- deb、rpm：AP-25 起由核心仓库打（nfpm），不再经 Tauri 的打包工具，也就没有 WebKitGTK 的依赖要去掉（原来的 `drop-webkit.py` 撤了）。
 - 打包流水线拆开三个平台的包核对上面这些（`release.yml`「拆开核对」）。
 
 版本号（施工 AP-12，2026-11-06 core1：项目主人定核心、终端、网页、托盘四件统一用「年.月.这个月第几版」，从 0 起、月不补零，预发布加 `-rc.N`，一起发版时同一个号，见核心设计 59「版本号」）：`Cargo.toml` 的 `version` 照这个写（例如 `2026.11.0`、`2026.11.1`、`2026.11.0-rc.1`），标签是 `v` 加上它。几种安装包认不了原样的，打包时由 `packaging/version.py` 换：
@@ -127,9 +127,8 @@
 | 包 | 写成 | 为什么 |
 |---|---|---|
 | MSI | 年减 2000 . 月 . 第几版×100 加 rc 号（正式版加 99）：`2026.11.0-rc.1` → `26.11.1`，`2026.11.0` → `26.11.99`，`2026.11.1` → `26.11.199`；经 Tauri 的 `bundle.windows.wix.version` 单给 | MSI 的主版本、次版本最大 255、第三段最大 65535，预发布那段只能是纯数字（tauri-bundler 的 `validate_wix_version`），2026 过不去；MSI 升级只比前三段，这样 rc 升得到正式版、正式版升得到修复版。rc 号最多 98，一个月最多 654 版，年份到 2255 |
-| deb | `-` 换成 `~`：`2026.11.0~rc.1` | deb 里 `-` 后面是打包修订号，`2026.11.0-rc.1` 会排在 `2026.11.0` 后面，从 rc 升不到正式版。Tauri 的配置只认 semver、写不了 `~`：打的时候给去掉预发布的版本，打完改 `control` 的 `Version`，文件名换回照 `Cargo.toml` 的版本 |
-| rpm | 版本去掉预发布、发布号写 `0.rc.N`：`2026.11.0-0.rc.1`；正式版发布号照旧 `1` | Tauri 用的 rpm 库不收带 `-` 的版本，`~` 又写不进 Tauri 的配置；照 Fedora 原来的预发布写法，`0.rc.1` 排在 `1` 前面 |
-| dmg、只装托盘的 tar.gz、zip | 原样 | 不走 App Store、不自动更新，排不排得对用不着（2026-11-06 core1：dmg 先不动） |
+| dmg | 原样 | 不走 App Store、不自动更新，排不排得对用不着（2026-11-06 core1：dmg 先不动） |
+| deb、rpm、pacman | 不归这里（AP-25） | 由核心仓库的 xtask 换（核心 RL-9）；原来这里打 deb、rpm 时写 `2026.11.0~rc.1`、`2026.11.0-0.rc.1` |
 
 不是这种写法的版本都照原样（2026-11-07 定号 `2026.11.0` 以前是 `0.1.0`，AP-15）。AUR 的 `pkgver`（`2026.11.0rc1`）由核心仓库的 `packaging/` 写（核心 VR-1）。试打：手动触发「打包」时填「试打用的版本号」，只在那一次运行里改 `Cargo.toml`、`Cargo.lock`、`tauri.conf.json`，不提交。推标签（施工 AP-13，照核心 RL-2补2）：正式标签 `v<版本>` 要和 `Cargo.toml` 的一样；演练标签 `v<年.月.序号>-rc.N` 照它在 CI 机器上改版本（同试打），不往 main 提交 rc 号；`Cargo.toml` 已经是年.月.序号的，演练标签的前半段也要和它一样。发布一律是预发布、不设成最新的；核心的 `cargo xtask packaging --applet` 照这个发布的 `SHA256SUMS` 和 `miyu-applet-<版本>-linux-<架构>.tar.gz`、`-macos-aarch64.zip` 填 AUR、Homebrew 的托盘包（核心 RL-5补）。
 

@@ -14,7 +14,8 @@
       "dist/binaries/miyu-extract"
     ],
     "resources": {
-      "dist/resources/": "resources/"
+      "dist/resources/": "resources/",
+      "dist/install.toml": "install.toml"
     },
     "windows": {
       "wix": {
