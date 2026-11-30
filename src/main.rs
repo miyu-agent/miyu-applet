@@ -26,6 +26,7 @@ mod status;
 mod text;
 mod toast;
 mod tray;
+mod update;
 mod usage;
 
 use std::sync::Arc;

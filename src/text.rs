@@ -21,6 +21,7 @@ pub mod key {
     pub const PHONE: &str = "menu.phone";
     pub const AUTOSTART: &str = "menu.autostart";
     pub const LOGS: &str = "menu.logs";
+    pub const UPDATE: &str = "menu.update";
     pub const ABOUT: &str = "menu.about";
     pub const QUIT: &str = "menu.quit";
     pub const NO_PROGRAM: &str = "error.no_program";
@@ -31,6 +32,15 @@ pub mod key {
     pub const LAN_FAILED: &str = "error.lan";
     pub const LOGS_FAILED: &str = "error.logs";
     pub const TIMEOUT: &str = "error.timeout";
+    pub const UPDATE_FAILED: &str = "error.update";
+    pub const UPGRADE_FAILED: &str = "error.upgrade";
+    pub const UPDATE_LATEST: &str = "update.latest";
+    pub const UPDATE_AVAILABLE: &str = "update.available";
+    pub const UPDATE_ASK: &str = "update.ask";
+    pub const UPDATE_UPGRADE: &str = "update.upgrade";
+    pub const UPDATE_LATER: &str = "update.later";
+    pub const UPDATE_COMMAND: &str = "update.command";
+    pub const UPDATE_DOWNLOAD: &str = "update.download";
     pub const ABOUT_APP: &str = "about.app";
     pub const ABOUT_CORE: &str = "about.core";
     pub const ABOUT_WEB: &str = "about.web";
@@ -46,7 +56,7 @@ pub mod key {
 
 /// 上面每一个键，测试查三份里都有。
 #[cfg(test)]
-const KEYS: [&str; 37] = [
+const KEYS: [&str; 47] = [
     key::STATUS_RUNNING,
     key::STATUS_RUNNING_LAN,
     key::STATUS_STARTING,
@@ -63,6 +73,7 @@ const KEYS: [&str; 37] = [
     key::PHONE,
     key::AUTOSTART,
     key::LOGS,
+    key::UPDATE,
     key::ABOUT,
     key::QUIT,
     key::NO_PROGRAM,
@@ -73,6 +84,15 @@ const KEYS: [&str; 37] = [
     key::LAN_FAILED,
     key::LOGS_FAILED,
     key::TIMEOUT,
+    key::UPDATE_FAILED,
+    key::UPGRADE_FAILED,
+    key::UPDATE_LATEST,
+    key::UPDATE_AVAILABLE,
+    key::UPDATE_ASK,
+    key::UPDATE_UPGRADE,
+    key::UPDATE_LATER,
+    key::UPDATE_COMMAND,
+    key::UPDATE_DOWNLOAD,
     key::ABOUT_APP,
     key::ABOUT_CORE,
     key::ABOUT_WEB,

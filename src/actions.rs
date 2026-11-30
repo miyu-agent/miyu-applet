@@ -13,6 +13,7 @@
 //! | 启动 | 照头的办法拉起核心：建好数据根的骨架，`connect_or_start` 拉起 `miyu core`（不开浏览器） |
 //! | 重新启动 | 先停核心再起（网页软件留着，页面接着连新的） |
 //! | 打开日志所在的文件夹 | 用系统的文件管理器打开数据根的 `var/log/` |
+//! | 检查更新… | `miyu upgrade --check --format json`，有新版问升不升，见 `update`（施工 AP-26） |
 //! | 关于 Miyu | 系统的消息框，见 `about` |
 //! | 退出 Miyu | 同「停止」，再退 |
 
@@ -332,7 +333,7 @@ fn failure(got: &Result<Ran, RunError>, text: &Text) -> Option<String> {
 }
 
 /// 弹一个出错的消息框，等人点。头一句照 `lead` 这个键，下面是 `detail`（空的不写）。在后台线程里调。
-fn tell(text: &Text, lead: &str, detail: &str) {
+pub(crate) fn tell(text: &Text, lead: &str, detail: &str) {
     let message = match detail.trim() {
         "" => text.get(lead).to_owned(),
         detail => format!("{}\n\n{detail}", text.get(lead)),

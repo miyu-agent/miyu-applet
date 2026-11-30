@@ -219,6 +219,7 @@ impl App {
                 }
             }
             id::LOGS => actions::open_logs(&self.ctx),
+            id::UPDATE => crate::update::check(&self.ctx),
             id::ABOUT => actions::about(&self.ctx, self.web.clone()),
             id::QUIT => {
                 log::line("quitting with the core");

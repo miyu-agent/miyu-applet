@@ -7,7 +7,7 @@
 //! 5. 局域网（施工 AP-3）：「局域网访问」（打勾；只在运行中能点），开着时多一行「在手机上打开…」；核心说不认 `web.listen` 的、
 //!    还没连上过的不出这一组；
 //! 6. 「开机时启动」（打勾）、「打开日志所在的文件夹」；
-//! 7. 「关于 Miyu」、「退出 Miyu」（带图标；macOS 带 ⌘Q）。
+//! 7. 「检查更新…」（施工 AP-26）、「关于 Miyu」、「退出 Miyu」（带图标；macOS 带 ⌘Q）。
 //!
 //! 点图标：Windows、Linux 左键「打开网页界面」、右键出菜单；macOS 点了出菜单。Linux 上托盘库走 ksni 后端（施工 AP-3）：直接说
 //! StatusNotifierItem，左键是宿主调的 `Activate`，右键宿主照 dbusmenu 自己画菜单。菜单的事件在 `app` 里统一接。
@@ -33,6 +33,7 @@ pub mod id {
     pub const PHONE: &str = "phone";
     pub const AUTOSTART: &str = "autostart";
     pub const LOGS: &str = "logs";
+    pub const UPDATE: &str = "update";
     pub const ABOUT: &str = "about";
     pub const QUIT: &str = "quit";
     /// 软件包挂的入口：后面接包的编号。
@@ -111,6 +112,7 @@ fn menu(text: &Text, autostart: bool, extras: &Extras) -> Result<(Menu, Items), 
         None,
     );
     let logs = MenuItem::with_id(id::LOGS, text.get(key::LOGS), true, None);
+    let update = MenuItem::with_id(id::UPDATE, text.get(key::UPDATE), true, None);
     let about = MenuItem::with_id(id::ABOUT, text.get(key::ABOUT), true, None);
     let quit = IconMenuItem::with_id(
         id::QUIT,
@@ -161,6 +163,7 @@ fn menu(text: &Text, autostart: bool, extras: &Extras) -> Result<(Menu, Items), 
         menu.append(&autostart_item),
         menu.append(&logs),
         menu.append(&separator()),
+        menu.append(&update),
         menu.append(&about),
         menu.append(&quit),
     ]);
