@@ -189,18 +189,27 @@ fn menu(text: &Text, autostart: bool, extras: &Extras) -> Result<(Menu, Items), 
     Ok((menu, items))
 }
 
+/// 托盘图标：macOS 菜单栏用黑白剪影的模板图，Windows、Linux 用彩色 logo（2026-12-03 项目主人定）。
+#[cfg(target_os = "macos")]
+const TRAY_ICON: &[u8] = icon::TRAY_TEMPLATE;
+#[cfg(not(target_os = "macos"))]
+const TRAY_ICON: &[u8] = icon::TRAY;
+
 /// 建托盘图标和菜单，先照 `look` 画一遍。
 ///
 /// # Errors
 /// 建不出（Linux 上连不上会话的 D-Bus）。
 pub fn create(text: &Text, look: &Look, autostart: bool, extras: &Extras) -> Result<Tray, String> {
     let (menu, items) = menu(text, autostart, extras)?;
-    let image = icon::decode(icon::TRAY)?;
+    let image = icon::decode(TRAY_ICON)?;
     let tray_icon =
         Icon::from_rgba(image.pixels, image.width, image.height).map_err(|e| e.to_string())?;
-    // 三个平台都是彩色图，macOS 也不当模板图（2026-11-17 项目主人定）。
-    let built = TrayIconBuilder::new()
-        .with_icon(tray_icon)
+    let builder = TrayIconBuilder::new();
+    #[cfg(target_os = "macos")]
+    let builder = builder.with_icon_templated(tray_icon);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.with_icon(tray_icon);
+    let built = builder
         .with_id("miyu")
         .with_tooltip("Miyu")
         .with_menu(Box::new(menu))

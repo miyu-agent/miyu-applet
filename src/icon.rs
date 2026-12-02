@@ -10,9 +10,15 @@ pub struct Rgba {
     pub height: u32,
 }
 
-/// 托盘图标（`icons/source/build.sh` 出的）：三个平台都用 logo 留白少的那一份彩色图（象牙色圆角底板）。
-/// macOS 上托盘库缩到菜单栏的 22 点高，64px 在两倍屏上也够清楚。
+/// Windows、Linux 的托盘图标（`icons/source/build.sh` 出的）：logo 留白少的那一份彩色图（象牙色圆角底板）。
+#[cfg(any(test, not(target_os = "macos")))]
 pub const TRAY: &[u8] = include_bytes!("../icons/tray.png");
+
+/// macOS 菜单栏的托盘图标：黑白剪影（矢量原稿 `icons/source/miyu-silhouette.svg`），当模板图用、系统照深浅色着色
+/// （2026-12-03 项目主人定）。托盘库把图按一像素一点画、最高 22 点，所以是 36px 的剪影四边各留 4px 透明、共 44px：
+/// 菜单栏里 22 点高、剪影占 18 点，两倍屏上一像素对一像素。
+#[cfg(any(test, target_os = "macos"))]
+pub const TRAY_TEMPLATE: &[u8] = include_bytes!("../icons/tray-template.png");
 
 /// 菜单里的图标（Lucide，`icons/source/lucide/` 是矢量原稿，`icons/source/build.sh` 出图）：灰色线条，macOS 上当模板图用。
 pub const STOP: &[u8] = include_bytes!("../icons/menu/square.png");
