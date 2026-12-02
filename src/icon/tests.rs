@@ -4,6 +4,7 @@ use super::*;
 fn every_bundled_png_decodes_to_rgba() {
     for (name, bytes) in [
         ("tray", TRAY),
+        ("tray-template", TRAY_TEMPLATE),
         ("stop", STOP),
         ("start", START),
         ("restart", RESTART),
@@ -41,4 +42,18 @@ fn a_dot_is_solid_in_the_middle_and_clear_at_the_corner() {
     assert_eq!(at(16, 16), [1, 2, 3, 255]);
     assert_eq!(at(0, 0)[3], 0);
     assert_eq!(at(31, 31)[3], 0);
+}
+
+/// macOS 的模板图只看透明度：每个像素都是纯黑；44px、四边 4px 一圈全透明（剪影占中间 36px，菜单栏里 18 点）。
+#[test]
+fn the_macos_tray_template_is_black_with_a_clear_margin() {
+    let image = decode(TRAY_TEMPLATE).unwrap();
+    assert_eq!((image.width, image.height), (44, 44));
+    for (i, p) in image.pixels.chunks(4).enumerate() {
+        let (x, y) = (i as u32 % 44, i as u32 / 44);
+        assert_eq!(&p[..3], [0, 0, 0], "({x}, {y}) 不是黑的");
+        if !(4..40).contains(&x) || !(4..40).contains(&y) {
+            assert_eq!(p[3], 0, "({x}, {y}) 在留白里却不透明");
+        }
+    }
 }

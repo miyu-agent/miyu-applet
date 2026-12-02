@@ -32,7 +32,7 @@
 | `src/quit.rs` | 彻底退出：藏窗口、叫核心停、退 |
 | `src/notify.rs`、`src/notify/`（一个网页视图一份） | 网页视图的通知权限 |
 | `src/text.rs`、`resources/text/{zh,en,ja}.toml` | 给人看的字 |
-| `icons/` | 应用图标、托盘图标：应用图标照原图 `logo.png` 裁掉透明的边、四边留 4% 再缩成各个边长（2026-12-01 主人：原留白四边各空一成多，Windows 桌面上比别的图标小一圈），托盘照项目主人给的那一套留白少的原样拷（三个平台同一张彩色图，macOS 也不用模板图）。`icons/source/` 是原图 `logo.png`（原留白 1024px）、两份老矢量稿和出图的脚本 `build.sh`（换图：`sh build.sh <那一套的目录>`；只重出应用图标：`sh build.sh app`） |
+| `icons/` | 应用图标、托盘图标：应用图标照原图 `logo.png` 裁掉透明的边、四边留 4% 再缩成各个边长（2026-12-01 主人：原留白四边各空一成多，Windows 桌面上比别的图标小一圈），托盘：Windows、Linux 照项目主人给的那一套留白少的原样拷（彩色图 `tray.png`）；macOS 菜单栏用黑白剪影的模板图 `tray-template.png`，系统照深浅色着色（2026-12-03 项目主人定，原稿 `source/miyu-silhouette.svg`；36px 的剪影四边各留 4px 透明共 44px，托盘库一像素画一点、最高 22 点，菜单栏里剪影占 18 点）。`icons/source/` 是原图 `logo.png`（原留白 1024px）、两份老矢量稿和出图的脚本 `build.sh`（换图：`sh build.sh <那一套的目录>`；只重出应用图标：`sh build.sh app`） |
 | `.github/workflows/ci.yml` | 三平台：格式、clippy、测试、行数、正式版的程序（试验用） |
 | `pins.toml`、`packaging/` | 打安装包的配置：Windows 安装包另带的 PowerShell 7 的版本，搭内容的脚本，macOS、Windows 的打包配置和 Windows 安装包的自定义步骤（施工 DT-6；AP-27 起安装包由核心的发版打，见 `app.md`「装在哪」） |
 
