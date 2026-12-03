@@ -6,7 +6,7 @@
 //! 4. 软件包挂的入口（核心 TR-2，施工 AP-3）：一个包一行，一个都没有的不出这一组；
 //! 5. 局域网（施工 AP-3）：「局域网访问」（打勾；只在运行中能点），开着时多一行「在手机上打开…」；核心说不认 `web.listen` 的、
 //!    还没连上过的不出这一组；
-//! 6. 「开机时启动」（打勾）、「打开日志所在的文件夹」、「安装命令行工具…」（只 macOS，施工 AP-28）；
+//! 6. 「开机时启动」（打勾）、「打开日志所在的文件夹」、「安装命令行工具…」或「移除命令行工具…」（只 macOS，施工 AP-28、AP-29）；
 //! 7. 「检查更新…」（施工 AP-26）、「关于 Miyu」、「退出 Miyu」（带图标；macOS 带 ⌘Q）。
 //!
 //! 点图标：Windows、Linux 左键「打开网页界面」、右键出菜单；macOS 点了出菜单。Linux 上托盘库走 ksni 后端（施工 AP-3）：直接说
@@ -34,7 +34,7 @@ pub mod id {
     pub const AUTOSTART: &str = "autostart";
     pub const LOGS: &str = "logs";
     pub const UPDATE: &str = "update";
-    /// 安装命令行工具（施工 AP-28）：只在 macOS 出。
+    /// 安装、移除命令行工具（施工 AP-28、AP-29）：只在 macOS 出。
     #[cfg(target_os = "macos")]
     pub const CLI: &str = "cli";
     pub const ABOUT: &str = "about";
@@ -49,6 +49,9 @@ pub struct Tray {
     items: Items,
     stop_icon: Option<MenuIcon>,
     start_icon: Option<MenuIcon>,
+    /// 命令行工具那一项显示的（施工 AP-29）：菜单整个换掉时照它写。
+    #[cfg(target_os = "macos")]
+    cli: crate::cli_link::Shown,
 }
 
 /// 菜单里跟着状态变的几行。菜单整个换掉（软件包的入口变了）时跟着换。
@@ -59,6 +62,9 @@ struct Items {
     autostart: CheckMenuItem,
     /// 「局域网访问」：这一组不出的时候没有。
     lan: Option<CheckMenuItem>,
+    /// 「安装命令行工具…」或「移除命令行工具…」。
+    #[cfg(target_os = "macos")]
+    cli: MenuItem,
 }
 
 /// 照核心来的、变了要把菜单整个换掉的几行。
@@ -185,6 +191,8 @@ fn menu(text: &Text, autostart: bool, extras: &Extras) -> Result<(Menu, Items), 
         restart,
         autostart: autostart_item,
         lan,
+        #[cfg(target_os = "macos")]
+        cli,
     };
     Ok((menu, items))
 }
@@ -222,6 +230,8 @@ pub fn create(text: &Text, look: &Look, autostart: bool, extras: &Extras) -> Res
         items,
         stop_icon: menu_icon(icon::STOP),
         start_icon: menu_icon(icon::START),
+        #[cfg(target_os = "macos")]
+        cli: crate::cli_link::Shown::default(),
     };
     tray.show(text, look);
     Ok(tray)
@@ -261,6 +271,8 @@ impl Tray {
             Ok((menu, items)) => {
                 self.icon.set_menu(Some(Box::new(menu)));
                 self.items = items;
+                #[cfg(target_os = "macos")]
+                self.set_cli(text, self.cli);
                 self.show(text, look);
             }
             Err(error) => crate::log::line(&format!("menu not rebuilt: {error}")),
@@ -270,6 +282,19 @@ impl Tray {
     /// 「开机时启动」打不打勾。
     pub fn set_autostart(&self, on: bool) {
         self.items.autostart.set_checked(on);
+    }
+
+    /// 命令行工具那一项显示哪个（施工 AP-29）：托盘起来时、装或移除做完以后照磁盘改。
+    #[cfg(target_os = "macos")]
+    pub fn set_cli(&mut self, text: &Text, shown: crate::cli_link::Shown) {
+        self.cli = shown;
+        self.items.cli.set_text(text.get(shown.key()));
+    }
+
+    /// 命令行工具那一项现在显示的。
+    #[cfg(target_os = "macos")]
+    pub fn cli(&self) -> crate::cli_link::Shown {
+        self.cli
     }
 
     /// 「局域网访问」打不打勾：点了托盘库自己先翻过去，照知道的翻回来，等核心推来的变动再改。

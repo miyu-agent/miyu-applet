@@ -1,4 +1,5 @@
-//! 「安装命令行工具…」（施工 AP-28）：看磁盘定下做什么、交给 `osascript` 的那一句、取消怎么认。真的密码框在 Mac 真机上看。
+//! 「安装命令行工具…」「移除命令行工具…」（施工 AP-28、AP-29）：看磁盘定下做什么、菜单字、点了以后照两边做什么、交给 `osascript` 的
+//! 那一句、取消怎么认。真的密码框在 Mac 真机上看。
 
 use std::collections::HashMap;
 
@@ -112,4 +113,133 @@ fn the_script_quotes_the_path_for_applescript_and_the_shell() {
     assert!(!cancelled(
         "execution error: The operation couldn’t be completed. (-60005)\n"
     ));
+}
+
+/// 菜单字照磁盘：链到自己的显示「移除」，Homebrew、被占用、被挪去跑、没装的都显示「安装」。
+#[test]
+fn the_menu_says_remove_only_when_linked_to_this_app() {
+    assert_eq!(Shown::of(&Plan::Installed), Shown::Remove);
+    for plan in [
+        Plan::Homebrew("/opt/homebrew/bin/miyu".into()),
+        Plan::Occupied,
+        Plan::Translocated,
+        Plan::Link,
+    ] {
+        assert_eq!(Shown::of(&plan), Shown::Install, "{plan:?}");
+    }
+    assert_eq!(Shown::Install.key(), key::MENU);
+    assert_eq!(Shown::Remove.key(), key::MENU_REMOVE);
+    assert_eq!(
+        Shown::default(),
+        Shown::Install,
+        "没看过磁盘的先显示「安装」"
+    );
+    let linked = Fake::default().file(OWN).link(LINK, OWN, OWN);
+    assert_eq!(
+        Shown::of(&plan(Path::new(OWN), &[], &linked)),
+        Shown::Remove
+    );
+}
+
+/// 点了照菜单显示的和磁盘上的定：只在链接还指向自己时删，显示「安装」的照旧装或说一句。
+#[test]
+fn removing_happens_only_while_the_link_is_ours() {
+    assert_eq!(act(Shown::Remove, &Plan::Installed), Act::Unlink);
+    for plan in [
+        Plan::Homebrew(LINK.into()),
+        Plan::Occupied,
+        Plan::Translocated,
+        Plan::Link,
+    ] {
+        assert_eq!(act(Shown::Remove, &plan), Act::Say(key::GONE), "{plan:?}");
+    }
+    assert_eq!(
+        act(Shown::Install, &Plan::Installed),
+        Act::Say(key::INSTALLED)
+    );
+    assert_eq!(
+        act(Shown::Install, &Plan::Homebrew(LINK.into())),
+        Act::Say(key::HOMEBREW)
+    );
+    assert_eq!(
+        act(Shown::Install, &Plan::Occupied),
+        Act::Say(key::OCCUPIED)
+    );
+    assert_eq!(
+        act(Shown::Install, &Plan::Translocated),
+        Act::Say(key::TRANSLOCATED)
+    );
+    assert_eq!(act(Shown::Install, &Plan::Link), Act::Link);
+}
+
+/// 菜单显示「移除」，点的时候链接已经没了（或者换成指向别处的）：不删、不替人装，说没装，菜单改回「安装」。
+#[test]
+fn a_link_gone_before_the_click_is_told_and_the_menu_flips_back() {
+    let gone = Fake::default().file(OWN);
+    let now = plan(Path::new(OWN), &[], &gone);
+    assert_eq!(act(Shown::Remove, &now), Act::Say(key::GONE));
+    assert_eq!(Shown::of(&now), Shown::Install);
+    let elsewhere = Fake::default().file(OWN).link(
+        LINK,
+        "/Applications/Old Miyu.app/Contents/MacOS/miyu",
+        "/Applications/Old Miyu.app/Contents/MacOS/miyu",
+    );
+    let now = plan(Path::new(OWN), &[], &elsewhere);
+    assert_eq!(act(Shown::Remove, &now), Act::Say(key::GONE));
+    assert_eq!(Shown::of(&now), Shown::Install);
+}
+
+/// 移除交给 osascript 的那一句：只删 /usr/local/bin/miyu 这个链接，不删目录；提示照 AppleScript 字面量转义。
+#[test]
+fn the_unlink_script_removes_only_the_link() {
+    assert_eq!(
+        unlink_script("移除 \"miyu\" \\ 链接"),
+        "do shell script \"rm -f /usr/local/bin/miyu\" with prompt \"移除 \\\"miyu\\\" \\\\ 链接\" with administrator privileges"
+    );
+}
+
+/// 被系统挪到 AppTranslocation 下跑的（路径里有，或者解开链接以后有）：不链，请人先拖进「应用程序」。
+#[test]
+fn a_translocated_app_is_not_linked() {
+    const MOVED: &str =
+        "/private/var/folders/ab/xyz/T/AppTranslocation/0A1B2C3D/d/Miyu.app/Contents/MacOS/miyu";
+    let direct = Fake::default().file(MOVED);
+    assert_eq!(plan(Path::new(MOVED), &[], &direct), Plan::Translocated);
+    let via_var = Fake::default().link(
+        "/var/folders/ab/xyz/T/AppTranslocation/0A1B2C3D/d/Miyu.app/Contents/MacOS/miyu",
+        MOVED,
+        MOVED,
+    );
+    assert_eq!(
+        plan(
+            Path::new(
+                "/var/folders/ab/xyz/T/AppTranslocation/0A1B2C3D/d/Miyu.app/Contents/MacOS/miyu"
+            ),
+            &[],
+            &via_var
+        ),
+        Plan::Translocated
+    );
+    let resolved = Fake::default().link("/Users/alice/Desktop/miyu", MOVED, MOVED);
+    assert_eq!(
+        plan(Path::new("/Users/alice/Desktop/miyu"), &[], &resolved),
+        Plan::Translocated,
+        "解开链接以后在 AppTranslocation 下的也算"
+    );
+    let brew = Fake::default().file(MOVED).link(
+        "/opt/homebrew/bin/miyu",
+        "../Cellar/miyu-core/1/bin/miyu",
+        "/opt/homebrew/Cellar/miyu-core/1/bin/miyu",
+    );
+    assert_eq!(
+        plan(Path::new(MOVED), &[], &brew),
+        Plan::Homebrew("/opt/homebrew/bin/miyu".into()),
+        "有 Homebrew 的照旧说 Homebrew"
+    );
+    let installed = Fake::default().file(OWN);
+    assert_eq!(
+        plan(Path::new(OWN), &[], &installed),
+        Plan::Link,
+        "「应用程序」里的照常链"
+    );
 }

@@ -56,7 +56,7 @@ pub mod key {
 
 /// 上面每一个键，测试查三份里都有。
 #[cfg(test)]
-const KEYS: [&str; 54] = [
+const KEYS: [&str; 60] = [
     key::STATUS_RUNNING,
     key::STATUS_RUNNING_LAN,
     key::STATUS_STARTING,
@@ -111,6 +111,12 @@ const KEYS: [&str; 54] = [
     crate::cli_link::key::DONE,
     crate::cli_link::key::PROMPT,
     crate::cli_link::key::FAILED,
+    crate::cli_link::key::MENU_REMOVE,
+    crate::cli_link::key::REMOVE_PROMPT,
+    crate::cli_link::key::REMOVED,
+    crate::cli_link::key::GONE,
+    crate::cli_link::key::TRANSLOCATED,
+    crate::cli_link::key::REMOVE_FAILED,
 ];
 
 /// 一种语言。
