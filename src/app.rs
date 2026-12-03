@@ -35,6 +35,9 @@ pub enum Event {
     Open(Option<String>),
     /// 点了系统通知：打开那个会话；账号级的提醒（没有会话的）打开网页界面。
     Clicked(Option<String>),
+    /// 命令行工具装上、移除了（或者点了以后照磁盘看出不一样）：菜单那一项改成显示这个（施工 AP-29）。
+    #[cfg(target_os = "macos")]
+    Cli(crate::cli_link::Shown),
     /// 「退出 Miyu」停完了，现在退。
     Exit,
 }
@@ -106,6 +109,9 @@ impl App {
             Ok(tray) => self.tray = Some(tray),
             Err(error) => log::line(&format!("no tray icon: {error}")),
         }
+        // 命令行工具那一项照磁盘写「安装」还是「移除」（施工 AP-29）。
+        #[cfg(target_os = "macos")]
+        self.show_cli(crate::cli_link::look(&self.ctx));
         if let Some(page) = self.open_at_start.take() {
             actions::open_web(&self.ctx, page);
         }
@@ -139,6 +145,8 @@ impl App {
                 let page = session.map_or(Page::Home, Page::Session);
                 actions::open_web(&self.ctx, page);
             }
+            #[cfg(target_os = "macos")]
+            Event::Cli(shown) => self.show_cli(shown),
         }
     }
 
@@ -221,7 +229,11 @@ impl App {
             id::LOGS => actions::open_logs(&self.ctx),
             id::UPDATE => crate::update::check(&self.ctx),
             #[cfg(target_os = "macos")]
-            id::CLI => crate::cli_link::install(&self.ctx),
+            id::CLI => {
+                if let Some(tray) = &self.tray {
+                    crate::cli_link::click(&self.ctx, tray.cli());
+                }
+            }
             id::ABOUT => actions::about(&self.ctx, self.web.clone()),
             id::QUIT => {
                 log::line("quitting with the core");
@@ -259,6 +271,14 @@ impl App {
     fn redraw(&self) {
         if let Some(tray) = &self.tray {
             tray.show(&self.text, &self.look());
+        }
+    }
+
+    /// 命令行工具那一项改成显示 `shown`。
+    #[cfg(target_os = "macos")]
+    fn show_cli(&mut self, shown: crate::cli_link::Shown) {
+        if let Some(tray) = &mut self.tray {
+            tray.set_cli(&self.text, shown);
         }
     }
 
