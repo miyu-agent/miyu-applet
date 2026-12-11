@@ -94,7 +94,7 @@ impl Toaster {
 /// Windows：自己拼 toast（`winrt`），点了照 `miyu-applet:` 网址拉起托盘、打开那个会话（`protocol`），不用回调。
 #[cfg(windows)]
 fn show_now(shared: &Shared, note: &Note) {
-    let body = note.body(shared.text.get(note.why.key()));
+    let body = note.said(&shared.text);
     let link = crate::protocol::link(note.session.as_deref());
     let image = note
         .avatar()
@@ -115,7 +115,7 @@ fn show_now(shared: &Shared, note: &Note) {
 #[cfg(not(windows))]
 fn show_now(shared: &Shared, note: &Note) {
     let mut notification = Notification::new();
-    let body = note.body(shared.text.get(note.why.key()));
+    let body = note.said(&shared.text);
     notification
         .appname("Miyu")
         .summary(note.heading())

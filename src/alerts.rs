@@ -12,13 +12,16 @@
 //!   做完时核心起的标题多半还没到，等它最多 [`TITLE_WAIT`]，到了照标题写，没到照第一句。
 //! - `tag`：同一个会话的同一种换掉上一条（`<会话>:done`、`<会话>:ask`、`<会话>:approve`）；定时任务跑完了同那个会话的「回答完了」，
 //!   两条互相换掉；定时任务的记录坏了是 `schedules.reset`。
+//! - 扩展的通知（`notice` 的 `kind: "package"`，核心 VL-1，施工 AP-30）：标题是包的名字、正文就是那一句（核心照连接的语言换好了），
+//!   不带会话、不带人格；`tag` 是 `package:<包编号>`。
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::text::key;
+use crate::log;
+use crate::text::{Text, key};
 
 /// 没有标题的会话等核心起的标题最多多久（同网页）。
 pub const TITLE_WAIT: Duration = Duration::from_secs(5);
@@ -38,19 +41,22 @@ pub enum Why {
     ScheduleFailed,
     /// 唤醒表坏了，换了一份空的。
     SchedulesReset,
+    /// 扩展经 `notice.post` 发来的一句（核心 VL-1）：正文就是那一句，不接为什么。
+    Package,
 }
 
 impl Why {
-    /// 正文的那一句（`resources/text/`）。
-    pub fn key(self) -> &'static str {
-        match self {
+    /// 正文里为什么的那一句（`resources/text/`）；扩展的通知没有（正文是扩展的那一句）。
+    pub fn key(self) -> Option<&'static str> {
+        Some(match self {
             Why::Done => key::NOTIFY_DONE,
             Why::Ask => key::NOTIFY_ASK,
             Why::Approve => key::NOTIFY_APPROVE,
             Why::ScheduleRan => key::NOTIFY_SCHEDULE_RAN,
             Why::ScheduleFailed => key::NOTIFY_SCHEDULE_FAILED,
             Why::SchedulesReset => key::NOTIFY_SCHEDULES_RESET,
-        }
+            Why::Package => return None,
+        })
     }
 }
 
@@ -60,17 +66,17 @@ pub struct Note {
     /// 点了打开哪个会话；账号级的、没有会话的是 `None`（打开网页界面）。
     pub session: Option<String>,
     pub why: Why,
-    /// 会话的标题（没有的照第一句、定时任务那句话），写进正文；都没有的是空的。
+    /// 会话的标题（没有的照第一句、定时任务那句话），写进正文；都没有的是空的。扩展的通知是那一句，就是整个正文。
     pub title: String,
     /// 同一个 `tag` 的换掉上一条。
     pub tag: String,
     /// 这个会话用的人格（会话表那一项的 `persona`）；无人格的、账号级的是 `None`。
     pub persona: Option<String>,
-    /// 人格的名字、头像（连接那边照 [`Note::persona`] 问好了填上）；没问到的、无人格的是 `None`。
+    /// 人格的名字、头像（连接那边照 [`Note::persona`] 问好了填上）；没问到的、无人格的是 `None`。扩展的通知是包的名字、不带头像。
     pub face: Option<Face>,
 }
 
-/// 一个人格在通知上的样子：名字、头像。
+/// 通知标题上写谁：人格的名字、头像；扩展的通知是包的名字。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Face {
     pub name: String,
@@ -104,6 +110,14 @@ impl Note {
             why.to_owned()
         } else {
             format!("{} · {why}", self.title)
+        }
+    }
+
+    /// 整个正文：会话的标题接为什么那一句（`text` 里照 [`Why::key`] 挑）；扩展的通知就是那一句。
+    pub fn said(&self, text: &Text) -> String {
+        match self.why.key() {
+            Some(why) => self.body(text.get(why)),
+            None => self.title.clone(),
         }
     }
 
@@ -347,9 +361,40 @@ impl Sessions {
                 persona: None,
                 face: None,
             }),
+            "package" => package_note(params),
             _ => None,
         }
     }
+}
+
+/// 扩展经 `notice.post` 发来的一句（核心 VL-1）：标题是包的名字，正文就是那一句，核心都照连接的语言换好了；不带会话（点了打开网页
+/// 界面），同一个包一个 `tag`。包编号、名字、那一句缺了或者是空的不弹，记一行（只写包编号，不写那一句）。
+fn package_note(params: &Value) -> Option<Note> {
+    let word = |name: &str| {
+        params[name]
+            .as_str()
+            .map(str::trim)
+            .filter(|word| !word.is_empty())
+    };
+    let (Some(package), Some(name), Some(said)) = (word("package"), word("title"), word("text"))
+    else {
+        let package = &params["package"];
+        log::line(&format!(
+            "package notice from {package} without a name or a sentence, not shown"
+        ));
+        return None;
+    };
+    Some(Note {
+        session: None,
+        why: Why::Package,
+        title: said.to_owned(),
+        tag: format!("package:{package}"),
+        persona: None,
+        face: Some(Face {
+            name: name.to_owned(),
+            avatar: None,
+        }),
+    })
 }
 
 /// `tag` 里会话编号后面那一段：定时任务跑完了同「回答完了」。
@@ -359,6 +404,7 @@ fn tag_of(why: Why) -> &'static str {
         Why::Ask => "ask",
         Why::Approve => "approve",
         Why::SchedulesReset => "schedules.reset",
+        Why::Package => "package",
     }
 }
 

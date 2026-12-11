@@ -145,6 +145,50 @@ fn the_session_table_and_notices_become_notes() {
     });
 }
 
+/// 扩展的通知（核心 VL-1，施工 AP-30）：`notices` 流上推来就报，不多问核心（不读会话表、不问人格、不查定时任务）。后面跟一条
+/// `schedules.reset`：认不得扩展的通知时报的第一条是它，测试红而不是一直等。
+#[test]
+fn a_package_notice_from_the_core_becomes_a_note() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (ours, theirs) = tokio::io::duplex(64 * 1024);
+        let (read, write) = tokio::io::split(ours);
+        let mut rpc = Rpc::new(read, write);
+        let (core_read, core_write) = tokio::io::split(theirs);
+        let mut core = Core {
+            read: BufReader::new(core_read),
+            write: core_write,
+        };
+        let core = async move {
+            let asked = core.asked("subscribe").await;
+            core.reply(&asked, json!({"sessions": []})).await;
+            let asked = core.asked("subscribe").await;
+            core.reply(&asked, json!({"claimed": true})).await;
+            let posted = json!({
+                "kind": "package",
+                "package": "kitchen-timer",
+                "title": "厨房计时器",
+                "text": "面煮好了",
+                "at": "2026-12-11T08:00:00Z"
+            });
+            core.push("notice", posted).await;
+            core.push("notice", json!({"kind": "schedules.reset", "at": "…"}))
+                .await;
+            core
+        };
+        let (notes, _core) = tokio::join!(follow_until(&mut rpc, 1), core);
+        let mut want = note(None, Why::Package, "面煮好了", "package:kitchen-timer");
+        want.face = Some(Face {
+            name: "厨房计时器".into(),
+            avatar: None,
+        });
+        assert_eq!(notes, [want]);
+    });
+}
+
 /// 照会话的人格（AP-20）：报之前问 `persona.get`，有头像的再读 `persona.avatar`；同一个版本记着，第二条不再读图。
 #[test]
 fn notes_carry_the_persona_name_and_avatar() {

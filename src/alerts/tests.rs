@@ -303,3 +303,69 @@ fn a_life_ended_notice_is_no_longer_told() {
     let ended = json!({"kind": "life.ended", "session": "s-life", "persona": "miyu", "name": "美羽", "by": "self"});
     assert_eq!(sessions.notice(&ended, None), None);
 }
+
+/// 扩展的通知（核心 VL-1，施工 AP-30）：照参考文档 `pushes.md` 的形状，标题是包的名字、正文就是那一句（核心照连接的语言换好了），
+/// 不带会话（点了打开网页界面）、不带人格，同一个包一个 `tag`；有网页开着别的会话不影响。
+#[test]
+fn a_package_notice_shows_the_package_name_and_its_sentence() {
+    let sessions = table(json!([{"session": "a", "title": "修 CI", "viewed": true}]));
+    let posted = json!({
+        "kind": "package",
+        "package": "kitchen-timer",
+        "title": "厨房计时器",
+        "text": "面煮好了",
+        "at": "2026-12-11T08:00:00Z"
+    });
+    let note = sessions.notice(&posted, None).expect("扩展的通知要弹");
+    assert_eq!(
+        note,
+        Note {
+            session: None,
+            why: Why::Package,
+            title: "面煮好了".into(),
+            tag: "package:kitchen-timer".into(),
+            persona: None,
+            face: Some(Face {
+                name: "厨房计时器".into(),
+                avatar: None,
+            }),
+        }
+    );
+    assert_eq!(note.heading(), "厨房计时器");
+    assert_eq!(note.avatar(), None);
+    for lang in [
+        crate::text::Lang::Zh,
+        crate::text::Lang::En,
+        crate::text::Lang::Ja,
+    ] {
+        let text = crate::text::Text::of(lang);
+        assert_eq!(note.said(&text), "面煮好了", "{lang:?}：正文不接为什么");
+    }
+    // 别的照旧接为什么。
+    let done = Note {
+        why: Why::Done,
+        title: "修 CI".into(),
+        ..note
+    };
+    let zh = crate::text::Text::of(crate::text::Lang::Zh);
+    assert_eq!(done.said(&zh), "修 CI · 回答完了");
+}
+
+/// 缺了包编号、名字、那一句，或者是空的：不弹（记一行），不补兜底的字。
+#[test]
+fn a_package_notice_missing_its_words_is_not_shown() {
+    let sessions = table(json!([]));
+    let whole = json!({"kind": "package", "package": "p", "title": "P", "text": "hi", "at": "…"});
+    assert!(sessions.notice(&whole, None).is_some(), "齐全的要弹");
+    for field in ["package", "title", "text"] {
+        let mut missing = whole.clone();
+        missing.as_object_mut().unwrap().remove(field);
+        assert_eq!(sessions.notice(&missing, None), None, "缺 {field}");
+        let mut blank = whole.clone();
+        blank[field] = json!("  ");
+        assert_eq!(sessions.notice(&blank, None), None, "空的 {field}");
+        let mut wrong = whole.clone();
+        wrong[field] = json!(3);
+        assert_eq!(sessions.notice(&wrong, None), None, "不是字的 {field}");
+    }
+}
