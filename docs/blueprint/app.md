@@ -129,7 +129,7 @@ Windows 的 MSI 用自己的模板 `packaging/windows/main.wxs`（AP-28，照 ta
 实际做法（AP-5）：
 
 - 许可证：托盘的第三方许可证清单 `THIRD-PARTY-LICENSES.txt` 在仓库根上（`cargo xtask notices` 生成，照网页仓库的做法；CI 的 `cargo xtask licenses` 查四个平台的依赖都能和 AGPL-3.0-or-later 合在一起发、清单是最新的）。安装包的资源目录下 `licenses/` 放三份：`miyu-applet/`、`miyu/`（核心钉的那一版的 `LICENSE`、`LICENSES/`、清单）、`miyu-web/`，加一份 `README.txt`；网页包的文件夹照网页 `pack-web.py` 的样子带它自己的 `LICENSE` 和清单。装好以后 Linux 在 `/usr/share/miyu/licenses/`，Windows 在 `resources\licenses\`，macOS 在 `Miyu.app/Contents/Resources/miyu/licenses/`。
-- PowerShell 7（只 Windows）：官方 zip 版，版本和两个 SHA256 钉在 `pins.toml` 的 `[pwsh]`（7.6.9，7.6 是 LTS），打包时下载、核对，解进资源目录的 `pwsh\`，核心先找它（核心 SW-5）；MSI 装卸前停进程的名单有它。
+- PowerShell 7（只 Windows）：官方 zip 版，版本和两个 SHA256 钉在 `pins.toml` 的 `[pwsh]`（7.7.1，跟最新正式版），打包时下载、核对，解进资源目录的 `pwsh\`，核心先找它（核心 SW-5）；MSI 装卸前停进程的名单有它。
 - `miyu-applet.exe` 的图标和名字：`build.rs` 编给 Windows 时用 `embed-resource` 把 `icons/icon.ico` 和版本信息（文件说明、产品名称「Miyu」）编进程序，资源管理器、任务管理器里是 Miyu 的图标和名字。release 照旧 `windows_subsystem = "windows"`（`src/main.rs`）。
 - macOS：`packaging/macos/Info.plist` 写 `LSUIElement = true`，经 `macos.json` 的 `infoPlist` 并进 `Miyu.app` 的 `Info.plist`；运行时另设 `Accessory`（AP-2）。
 - deb、rpm：AP-25 起由核心仓库打（nfpm），不再经 Tauri 的打包工具，也就没有 WebKitGTK 的依赖要去掉（原来的 `drop-webkit.py` 撤了）。
