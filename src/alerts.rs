@@ -133,7 +133,7 @@ struct Seen {
     busy: bool,
     waiting: bool,
     viewed: bool,
-    /// 子会话、一次性的会话、整理记忆的会话：不弹。
+    /// 子会话、一次性的会话、整理记忆的会话、软件包列出的场所会话（带 `listed_by`）：不弹。
     quiet: bool,
     title: Option<String>,
     preview: Option<String>,
@@ -153,7 +153,10 @@ fn seen(entry: &Value) -> Seen {
         busy: entry["busy"] == true,
         waiting: entry["waiting"] == true,
         viewed: entry["viewed"] == true,
-        quiet: entry["parent"].is_string() || entry["oneshot"] == true || entry["kind"] == "dream",
+        quiet: entry["parent"].is_string()
+            || entry["oneshot"] == true
+            || entry["kind"] == "dream"
+            || entry["listed_by"].is_string(),
         title: text("title"),
         preview: text("preview"),
         persona: text("persona"),

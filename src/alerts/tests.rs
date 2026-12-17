@@ -56,12 +56,15 @@ fn what_was_there_when_subscribing_is_not_news() {
 
 #[test]
 fn sessions_a_web_page_has_open_are_left_to_it() {
-    // 网页开着的（`viewed`）由网页弹；子会话、一次性的、整理记忆的不弹。
+    // 网页开着的（`viewed`）由网页弹；子会话、一次性的、整理记忆的、软件包列出的场所会话
+    // （带 `listed_by`，能不能操作都算：直播间每答一轮都弹太吵）不弹。
     for entry in [
         json!({"viewed": true}),
         json!({"parent": "p"}),
         json!({"oneshot": true}),
         json!({"kind": "dream"}),
+        json!({"listed_by": "live", "title": "直播间 260445"}),
+        json!({"listed_by": "voice", "operable": true}),
     ] {
         let mut was = entry.clone();
         was["busy"] = json!(true);
