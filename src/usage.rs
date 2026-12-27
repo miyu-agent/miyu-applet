@@ -4,7 +4,7 @@
 //!
 //! 版本照核心 `miyu --version` 的写法（程序名加版本，同 clap）；帮助页照核心、网页的帮助页（`用法：` 一行、说明、`选项：`），三种语言
 //! 住在 `resources/help/`，照这台电脑的语言挑（同托盘菜单）。别的参数照旧不管：`--autostart`、`--open`、`--home` 是启动项、
-//! 通知的网址给的，不进帮助（同网页不写 `serve`、`forget`）；不认识的照旧当没写，起托盘。
+//! 通知的网址给的，`--notify` 是终端界面调的（[`crate::notify`]，比这里先看），都不进帮助（同网页不写 `serve`、`forget`）；不认识的照旧当没写，起托盘。
 
 use crate::protocol;
 use crate::text::Lang;

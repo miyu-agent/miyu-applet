@@ -19,6 +19,7 @@ mod instance;
 mod lan;
 mod link;
 mod log;
+mod notify;
 mod program;
 mod protocol;
 mod quit;
@@ -31,6 +32,7 @@ mod tray;
 mod update;
 mod usage;
 
+use std::process::ExitCode;
 use std::sync::Arc;
 
 use miyu_client::places::{DataRoot, Env};
@@ -42,11 +44,15 @@ use crate::app::{App, Event, Post};
 use crate::instance::Claim;
 use crate::text::Text;
 
-fn main() {
+fn main() -> ExitCode {
+    // `--notify`：替终端界面弹一条系统通知就退（`notify`）。最先看：参数写错的、没弹成的也在这里退，绝不往下走成普通启动。
+    if let Some(asked) = notify::asked(std::env::args().skip(1)) {
+        return notify::answer(asked);
+    }
     // `--version`、`--help` 印完就退（施工 AP-24）：在找数据根、单实例、建托盘、连核心、开浏览器之前，什么都不碰。
     if let Some(early) = usage::early(std::env::args().skip(1)) {
         usage::answer(early);
-        return;
+        return ExitCode::SUCCESS;
     }
     // 堆的两个参数（glibc 上限 arena、定大块门槛）和透明大页（Linux 上给这个进程关掉，核心 YC-12）：托盘常驻，还没起别的线程时
     // 定，同终端、核心的做法。别的平台什么都不做。
@@ -106,7 +112,7 @@ fn main() {
                     None => log::line("already running, asked it to open the web interface"),
                 }
             }
-            return;
+            return ExitCode::SUCCESS;
         }
         Some((dir, Err(error))) => {
             log::line(&format!("no single instance in {}: {error}", dir.display()));
@@ -164,9 +170,28 @@ fn main() {
         waker,
     };
     let clicked = ctx.post.clone();
-    let toaster = toast::Toaster::new(Arc::clone(&text), own.as_deref(), move |session| {
-        clicked.send(Event::Clicked(session));
-    });
+    let toaster = toast::Toaster::new(
+        Arc::clone(&text),
+        own.as_deref(),
+        move |click| match click {
+            toast::Click::Session(session) => clicked.send(Event::Clicked(session)),
+            toast::Click::Terminal(id) => {
+                if let Err(why) = notify::activate(id.as_deref()) {
+                    log::line(&why);
+                }
+            }
+        },
+    );
+    // 终端界面交来的通知（`miyu-applet --notify`，只 macOS）：盯着放通知的目录，来一条弹一条
+    let _notes = own
+        .as_deref()
+        .filter(|_| notify::SUPPORTED)
+        .and_then(|dir| {
+            let toaster = toaster.clone();
+            notify::listen(dir, move |message| toaster.relay(message))
+                .inspect_err(|error| log::line(&format!("not listening for notes: {error}")))
+                .ok()
+        });
     // 起来时开什么：点了通知拉起来的开那个会话，开机时起的不开，别的开首页
     let open_at_start = match opened {
         Some(session) => Some(session.map_or(actions::Page::Home, actions::Page::Session)),

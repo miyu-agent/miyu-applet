@@ -32,6 +32,14 @@ pub enum Claim {
     Second,
 }
 
+/// 锁被占着时再试几回、隔多久：替终端界面弹通知的那一个看托盘在不在时会拿一下共用的锁（[`is_running`]），一眨眼就放。
+const RETRIES: u32 = 10;
+const RETRY_IN: Duration = Duration::from_millis(10);
+
+fn lock_file(dir: &Path, key: &str) -> PathBuf {
+    dir.join(format!("{key}.lock"))
+}
+
 /// 抢锁：`dir` 是托盘自己的目录，建不出的照常建。
 ///
 /// # Errors
@@ -43,10 +51,31 @@ pub fn claim(dir: &Path, key: &str) -> io::Result<Claim> {
         .write(true)
         .create(true)
         .truncate(false)
-        .open(dir.join(format!("{key}.lock")))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Claim::First(file)),
-        Err(TryLockError::WouldBlock) => Ok(Claim::Second),
+        .open(lock_file(dir, key))?;
+    for _ in 0..RETRIES {
+        match file.try_lock() {
+            Ok(()) => return Ok(Claim::First(file)),
+            Err(TryLockError::WouldBlock) => std::thread::sleep(RETRY_IN),
+            Err(TryLockError::Error(error)) => return Err(error),
+        }
+    }
+    Ok(Claim::Second)
+}
+
+/// 有没有托盘在跑：只看一眼，不建目录、不建锁文件。拿的是共用的锁，几个同时看的不会互相当成托盘；看完就放，正好这时候起来的托盘
+/// 等得到（[`claim`]）。
+///
+/// # Errors
+/// 打不开锁文件、拿锁出错。
+pub fn is_running(dir: &Path, key: &str) -> io::Result<bool> {
+    let file = match File::open(lock_file(dir, key)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    match file.try_lock_shared() {
+        Ok(()) => Ok(false),
+        Err(TryLockError::WouldBlock) => Ok(true),
         Err(TryLockError::Error(error)) => Err(error),
     }
 }
@@ -125,7 +154,7 @@ pub fn listen(
 }
 
 /// 写了东西的那几种变动（打开、读的不算）。
-fn written(kind: &EventKind) -> bool {
+pub fn written(kind: &EventKind) -> bool {
     matches!(
         kind,
         EventKind::Create(_) | EventKind::Modify(_) | EventKind::Any

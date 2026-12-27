@@ -5,10 +5,14 @@
   生成的那份（同名的这里的算）。
   LSUIElement：只在菜单栏，不占程序坞、不出现在 ⌘Tab 里。托盘起来时另在运行时设成 Accessory（src/main.rs），这一项让系统打开它的
   那一下就不出程序坞图标。
+  MiyuNotify：这个应用包里的托盘认得弹通知的参数 notify（图纸 app.md 第 5 条）。终端界面照它决定要不要经 Miyu.app 弹通知：没有这一项的绝不调用，
+  老的托盘不认识这个参数，会当成普通启动、打开浏览器。
 -->
 <plist version="1.0">
 <dict>
   <key>LSUIElement</key>
   <true/>
+  <key>MiyuNotify</key>
+  <integer>1</integer>
 </dict>
 </plist>

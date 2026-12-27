@@ -1,6 +1,7 @@
 //! 弹系统通知（图纸 `app.md` 第 5 条，施工 AP-4），照 `notify-rust`：Linux 是会话 D-Bus 上的 `org.freedesktop.Notifications`，
 //! macOS 是 NSUserNotificationCenter，Windows 是 WinRT 的 toast。一条一个后台线程：发出去，等人点了或者关了；点了（通知本身、
-//! 「打开」按钮）照 [`Toaster::new`] 给的回调打开那个会话。等着的有上限、被换掉的不再等（`waits`，审计 #100）。
+//! 「打开」按钮）照 [`Toaster::new`] 给的回调打开那个会话；终端界面交来的（[`Toaster::relay`]，只 macOS）切回那个终端。
+//! 等着的有上限、被换掉的不再等（`waits`，审计 #100）。
 //!
 //! 标题、正文、头像照 [`Note`]（AP-20，2026-11-10 项目主人：系统通知照会话的人格来）：标题是人格的名字，无人格的写「Miyu」；人格有头像的
 //! 把图写进托盘自己目录的 `avatars/<版本>.<扩展名>`，交给通知当图；没头像的、无人格的不带图（原来带托盘的 logo，不再带）。
@@ -28,15 +29,59 @@ use notify_rust::{Notification, NotificationResponse};
 
 use crate::alerts::{Avatar, Note};
 use crate::log;
+use crate::notify::Message;
 use crate::text::{Text, key};
 
 /// 应用身份：Tauri 打包配置的 `identifier`（`tauri.conf.json`）。Windows 安装包开始菜单的快捷方式带的 `System.AppUserModel.ID`
 /// 就是它（`tauri-bundler` 2.10.4 的 `main.wxs`），macOS 是 `Miyu.app` 的 `CFBundleIdentifier`。Linux 不用：通知服务照 `desktop-entry`。
 #[cfg(any(windows, target_os = "macos"))]
-const APP_ID: &str = "io.github.miyu-agent.miyu-applet";
+pub const APP_ID: &str = "io.github.miyu-agent.miyu-applet";
 
-/// 点了通知：要打开的会话（账号级的提醒是 `None`，打开网页界面）。
-type OnClick = Box<dyn Fn(Option<String>) + Send + Sync>;
+/// 点了通知做什么。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Click {
+    /// 托盘自己的：打开这个会话（账号级的提醒是 `None`，打开网页界面）。
+    Session(Option<String>),
+    /// 终端界面交来的：切回这个终端（应用编号；没有的什么都不做）。
+    Terminal(Option<String>),
+}
+
+type OnClick = Box<dyn Fn(Click) + Send + Sync>;
+
+/// 要弹的一条，写好了的。
+struct Letter {
+    title: String,
+    body: String,
+    image: Option<PathBuf>,
+    tag: String,
+    click: Click,
+}
+
+impl Letter {
+    /// 托盘自己的一条：头像写成文件。
+    fn of_note(shared: &Shared, note: Note) -> Self {
+        Self {
+            title: note.heading().to_owned(),
+            body: note.said(&shared.text),
+            image: note
+                .avatar()
+                .and_then(|avatar| avatar_file(shared.own.as_deref(), avatar)),
+            tag: note.tag,
+            click: Click::Session(note.session),
+        }
+    }
+
+    /// 终端界面交来的一条：照原样。`tag` 前面加一截，不和托盘自己的混。
+    fn of_message(message: Message) -> Self {
+        Self {
+            title: message.title,
+            body: message.body,
+            image: message.image,
+            tag: format!("terminal:{}", message.tag),
+            click: Click::Terminal(message.activate),
+        }
+    }
+}
 
 /// 弹通知的。复制出去的是同一个。
 #[derive(Clone)]
@@ -65,7 +110,7 @@ impl Toaster {
     pub fn new(
         text: Arc<Text>,
         own: Option<&Path>,
-        on_click: impl Fn(Option<String>) + Send + Sync + 'static,
+        on_click: impl Fn(Click) + Send + Sync + 'static,
     ) -> Self {
         platform::prepare();
         Self(Arc::new(Shared {
@@ -81,10 +126,22 @@ impl Toaster {
 
     /// 在后台线程里弹一条，等人点。
     pub fn show(&self, note: Note) {
+        self.post(move |shared| Letter::of_note(shared, note));
+    }
+
+    /// 弹终端界面交来的一条（`miyu-applet --notify`），等人点。
+    pub fn relay(&self, message: Message) {
+        self.post(move |_| Letter::of_message(message));
+    }
+
+    fn post(&self, letter: impl FnOnce(&Shared) -> Letter + Send + 'static) {
         let shared = Arc::clone(&self.0);
         let started = std::thread::Builder::new()
             .name("notification".into())
-            .spawn(move || show_now(&shared, &note));
+            .spawn(move || {
+                let letter = letter(&shared);
+                show_now(&shared, letter);
+            });
         if let Err(error) = started {
             log::line(&format!("could not start a notification: {error}"));
         }
@@ -93,38 +150,41 @@ impl Toaster {
 
 /// Windows：自己拼 toast（`winrt`），点了照 `miyu-applet:` 网址拉起托盘、打开那个会话（`protocol`），不用回调。
 #[cfg(windows)]
-fn show_now(shared: &Shared, note: &Note) {
-    let body = note.said(&shared.text);
-    let link = crate::protocol::link(note.session.as_deref());
-    let image = note
-        .avatar()
-        .and_then(|avatar| avatar_file(shared.own.as_deref(), avatar));
+fn show_now(shared: &Shared, letter: Letter) {
+    let link = match &letter.click {
+        Click::Session(session) => crate::protocol::link(session.as_deref()),
+        // 终端界面的只在 macOS 上交来。
+        Click::Terminal(_) => return,
+    };
     if let Err(error) = winrt::show(
         APP_ID,
-        note.heading(),
-        &body,
+        &letter.title,
+        &letter.body,
         shared.text.get(key::NOTIFY_OPEN),
         &link,
-        &note.tag,
-        image.as_deref(),
+        &letter.tag,
+        letter.image.as_deref(),
     ) {
         log::now_and_then("notification", &format!("notification not shown: {error}"));
     }
 }
 
 #[cfg(not(windows))]
-fn show_now(shared: &Shared, note: &Note) {
+fn show_now(shared: &Shared, letter: Letter) {
+    let Letter {
+        title,
+        body,
+        image,
+        tag,
+        click,
+    } = letter;
     let mut notification = Notification::new();
-    let body = note.said(&shared.text);
     notification
         .appname("Miyu")
-        .summary(note.heading())
+        .summary(&title)
         .body(&body)
         .action("default", shared.text.get(key::NOTIFY_OPEN));
-    let replaces = shared.shown().replaces(&note.tag);
-    let image = note
-        .avatar()
-        .and_then(|avatar| avatar_file(shared.own.as_deref(), avatar));
+    let replaces = shared.shown().replaces(&tag);
     platform::dress(&mut notification, image.as_deref(), replaces);
     let handle = match notification.show() {
         Ok(handle) => handle,
@@ -134,8 +194,8 @@ fn show_now(shared: &Shared, note: &Note) {
         }
     };
     let id = platform::id_of(&handle);
-    let mine = id.map(|id| shared.shown().sent(&note.tag, id));
-    let (ticket, stop) = shared.waits().start(&note.tag);
+    let mine = id.map(|id| shared.shown().sent(&tag, id));
+    let (ticket, stop) = shared.waits().start(&tag);
     let waited = platform::wait(handle, stop, |response: &NotificationResponse| {
         let clicked = match response {
             NotificationResponse::Default => true,
@@ -149,8 +209,8 @@ fn show_now(shared: &Shared, note: &Note) {
             _ => true,
         };
         if clicked && latest {
-            log::line(&format!("notification {} clicked", note.tag));
-            (shared.on_click)(note.session.clone());
+            log::line(&format!("notification {tag} clicked"));
+            (shared.on_click)(click);
         }
     });
     shared.waits().done(ticket);
@@ -158,9 +218,9 @@ fn show_now(shared: &Shared, note: &Note) {
         Ok(true) => {}
         Ok(false) => log::now_and_then(
             "notification stopped",
-            &format!("notification {} no longer followed", note.tag),
+            &format!("notification {tag} no longer followed"),
         ),
-        Err(error) => log::line(&format!("notification {} not followed: {error}", note.tag)),
+        Err(error) => log::line(&format!("notification {tag} not followed: {error}")),
     }
 }
 
@@ -329,7 +389,7 @@ mod platform {
         None
     }
 
-    /// 等人点、关：库在这里是同步等的，停不下来，`stop` 用不上（审计 #100 留下的：要换 UNUserNotificationCenter 的后端）。
+    /// 等人点、关：库在这里是同步等的，停不下来，`stop` 用不上（审计 #100 留下的；新接口的后端不能换，原因见 `notify/mac.rs`）。
     pub fn wait(
         handle: NotificationHandle,
         _stop: tokio::sync::oneshot::Receiver<()>,

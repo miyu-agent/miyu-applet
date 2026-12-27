@@ -49,6 +49,12 @@ windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Noti
 [target.'cfg(not(windows))'.dependencies]
 notify-rust = "=4.18.2"
 
+# 替终端界面弹通知（`--notify`，`src/notify/mac.rs`）时，直接问系统两件 notify-rust 不说的事：通知中心里有没有这一条（它等到人点了才
+# 回来）、是不是从 Miyu.app 里跑的。只用安全的接口；macOS 上本来就编着同一版，不多编一个。MIT。
+# 新接口的绑定（objc2-user-notifications）、notify-rust 的 `preview-macos-un` 都不能用：问过一次授权，旧接口发的就全部被拒（`mac.rs` 开头）。
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSBundle", "NSEnumerator", "NSKeyValueCoding", "NSString", "NSUserNotification"] }
+
 [lints.rust]
 unsafe_code = "forbid"
 # 不吞错误：必须处理的返回值不许不理。
