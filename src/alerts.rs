@@ -9,7 +9,8 @@
 //!   带头像，没头像的不带图标；无人格的会话、账号级的提醒标题写「Miyu」、不带图标。人格的名字、头像连接那边照 `persona.get`、
 //!   `persona.avatar` 问好（[`Face`]），这里只记会话表那一项的 `persona`。
 //! - 正文是会话的标题（没有的照第一句 `preview`）接为什么通知：「修 CI · 回答完了」，都没有的只写为什么；不带 AI 写的字。新会话第一轮
-//!   做完时核心起的标题多半还没到，等它最多 [`TITLE_WAIT`]，到了照标题写，没到照第一句。
+//!   做完时核心起的标题多半还没到，等它最多 [`TITLE_WAIT`]，到了照标题写，没到照第一句。在等人的（提问、
+//!   要确认）不等：标题在一轮结束以后才起，没有的当场照第一句写；上一轮的「回答完了」还在等标题的不再弹，已经过时。
 //! - `tag`：同一个会话的同一种换掉上一条（`<会话>:done`、`<会话>:ask`、`<会话>:approve`）；定时任务跑完了同那个会话的「回答完了」，
 //!   两条互相换掉；定时任务的记录坏了是 `schedules.reset`。
 //! - 扩展的通知（`notice` 的 `kind: "package"`，核心 VL-1，施工 AP-30）：标题是包的名字、正文就是那一句（核心照连接的语言换好了），
@@ -250,12 +251,21 @@ impl Sessions {
             .collect()
     }
 
-    /// 给会话 `id` 写一条 `why`。有标题的马上交；没有的先等着（同一个 `tag` 已经在等的不再等一条），到了标题或者到点再交。
+    /// 给会话 `id` 写一条 `why`。有标题的、在等人的马上交；没有标题的先等着（同一个 `tag` 已经在等的不再等一条），到了标题或者到点再交。
     pub fn note(&mut self, id: &str, why: Why, now: Instant) -> Option<Note> {
         let tag = format!("{id}:{}", tag_of(why));
         let entry = self.known.get(id);
         let persona = entry.and_then(|seen| seen.persona.clone());
-        if let Some(title) = entry.and_then(|seen| seen.title.clone()) {
+        let title = match why {
+            // 提问、要确认的那一轮没结束，新会话的标题还不会来；上一轮还在等标题的「回答完了」过时了，扔掉。
+            Why::Ask | Why::Approve => {
+                self.held
+                    .retain(|held| held.note.session.as_deref() != Some(id));
+                Some(self.title(id, None))
+            }
+            _ => entry.and_then(|seen| seen.title.clone()),
+        };
+        if let Some(title) = title {
             return Some(Note {
                 session: Some(id.to_owned()),
                 why,

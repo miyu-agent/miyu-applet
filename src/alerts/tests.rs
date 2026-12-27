@@ -133,11 +133,34 @@ fn without_a_title_it_waits_for_one_then_falls_back_to_the_first_line() {
     let mut sessions =
         table(json!([{"session": "b", "preview": "帮我看看日志"}, {"session": "c"}]));
     assert_eq!(sessions.note("b", Why::Done, now), None);
-    assert_eq!(sessions.note("c", Why::Ask, now), None);
+    assert_eq!(sessions.note("c", Why::Done, now), None);
     let late = sessions.due(now + TITLE_WAIT);
     let titles: Vec<&str> = late.iter().map(|note| note.title.as_str()).collect();
     assert_eq!(titles, ["帮我看看日志", ""]);
     assert!(sessions.due(now + TITLE_WAIT * 2).is_empty());
+}
+
+/// 在等人的不等标题：提问的那一轮没结束，核心不会起标题，等也等不到。
+#[test]
+fn waiting_for_a_person_never_waits_for_a_title() {
+    let mut sessions =
+        table(json!([{"session": "a", "preview": "帮我看看日志"}, {"session": "b"}]));
+    let now = Instant::now();
+    for why in [Why::Ask, Why::Approve] {
+        let titled = sessions.note("a", why, now).map(|note| note.title);
+        assert_eq!(titled.as_deref(), Some("帮我看看日志"));
+        let bare = sessions.note("b", why, now).map(|note| note.title);
+        assert_eq!(bare.as_deref(), Some(""));
+    }
+    assert_eq!(sessions.next_due(), None);
+
+    // 上一轮的「回答完了」还在等标题，这一轮又问了：过时的那条不再跟在后面弹；别的会话在等的不受影响。
+    assert_eq!(sessions.note("a", Why::Done, now), None);
+    assert_eq!(sessions.note("b", Why::Done, now), None);
+    assert!(sessions.note("a", Why::Ask, now).is_some());
+    let late = sessions.due(now + TITLE_WAIT);
+    let tags: Vec<&str> = late.iter().map(|note| note.tag.as_str()).collect();
+    assert_eq!(tags, ["b:done"]);
 }
 
 #[test]
