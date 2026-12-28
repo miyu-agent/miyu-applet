@@ -1,4 +1,4 @@
-//! 「开机时启动」（图纸 `app.md` 第 4 条「这台电脑」）：登录时把托盘带一个参数拉起来，只常驻、不开浏览器。
+//! 「开机时启动」（图纸 `app.md` 第 4 条「这台电脑」）：登录时把托盘带一个参数拉起来：拉起核心、常驻，不开浏览器。
 //!
 //! - Windows：当前用户的 `Run` 注册表项，值名 `Miyu`。
 //! - macOS：用户的 LaunchAgent（`~/Library/LaunchAgents/io.github.miyu-agent.miyu-applet.plist`）。图纸写的是登录项 `SMAppService`：
@@ -18,7 +18,7 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// 开机拉起来时带的参数：起来不开浏览器。
+/// 开机拉起来时带的参数：起来不开浏览器，只拉起核心。
 pub const ARG: &str = "--autostart";
 /// Windows `Run` 项里的值名、macOS LaunchAgent 的标签（同 `tauri.conf.json` 的 identifier）。
 #[cfg_attr(not(windows), allow(dead_code, reason = "只有 Windows 用"))]

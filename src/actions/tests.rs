@@ -54,3 +54,20 @@ fn each_page_has_its_arguments() {
         ["web", "--session", "019a-1"]
     );
 }
+
+#[test]
+fn a_login_start_only_brings_up_the_core() {
+    assert_eq!(AtStart::of(None, true), AtStart::StartCore);
+    assert_eq!(AtStart::of(None, false), AtStart::Open(Page::Home));
+    // 点了通知拉起来的照网址打开，带不带登录的参数都一样。
+    for autostarted in [false, true] {
+        assert_eq!(
+            AtStart::of(Some(Some("019a-1".into())), autostarted),
+            AtStart::Open(Page::Session("019a-1".into()))
+        );
+        assert_eq!(
+            AtStart::of(Some(None), autostarted),
+            AtStart::Open(Page::Home)
+        );
+    }
+}

@@ -83,6 +83,26 @@ impl Page {
     }
 }
 
+/// 托盘起来时做的那一件事。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AtStart {
+    /// 用浏览器打开网页界面（没在跑的核心由 `miyu web` 拉起）。
+    Open(Page),
+    /// 只拉起核心，不开浏览器。
+    StartCore,
+}
+
+impl AtStart {
+    /// 点了通知拉起来的（`opened`，里面是会话）打开那一处，登录时起来的只拉起核心，别的打开首页。
+    pub fn of(opened: Option<Option<String>>, autostarted: bool) -> Self {
+        match opened {
+            Some(session) => AtStart::Open(session.map_or(Page::Home, Page::Session)),
+            None if autostarted => AtStart::StartCore,
+            None => AtStart::Open(Page::Home),
+        }
+    }
+}
+
 /// 用浏览器打开网页界面的 `page` 那一处。没在跑的由 `miyu web` 拉起核心、网页软件。
 pub fn open_web(ctx: &Ctx, page: Page) {
     let ctx = ctx.clone();
@@ -147,11 +167,20 @@ pub fn stop(ctx: &Ctx) {
     });
 }
 
-/// 「启动」。界面已经写上「正在启动…」。
+/// 「启动」。界面已经写上「正在启动…」。没成的弹一句。
 pub fn start(ctx: &Ctx) {
+    start_then(ctx, |ctx, why| tell(&ctx.text, key::START_FAILED, why));
+}
+
+/// 登录时起来的拉起核心，同「启动」；没成的不弹框（人没点什么），只在状态行写「出错了」和原因。
+pub fn start_quietly(ctx: &Ctx) {
+    start_then(ctx, |_, _| {});
+}
+
+fn start_then(ctx: &Ctx, failed: fn(&Ctx, &str)) {
     let ctx = ctx.clone();
     background("start", move || {
-        let ok = start_now(&ctx);
+        let ok = start_now(&ctx, failed);
         ctx.post.send(Event::Done(Busy::Starting, ok));
         ctx.wake();
     });
@@ -167,7 +196,7 @@ pub fn restart(ctx: &Ctx) {
         }
         ctx.post.send(Event::Done(Busy::Stopping, stopped));
         if stopped {
-            let ok = start_now(&ctx);
+            let ok = start_now(&ctx, |ctx, why| tell(&ctx.text, key::START_FAILED, why));
             ctx.post.send(Event::Done(Busy::Starting, ok));
         }
         ctx.wake();
@@ -257,7 +286,8 @@ fn stop_now(ctx: &Ctx, web: bool) -> bool {
     }
 }
 
-fn start_now(ctx: &Ctx) -> bool {
+/// 拉起核心，没成的写上状态行、交给 `failed`。
+fn start_now(ctx: &Ctx, failed: fn(&Ctx, &str)) -> bool {
     let (Some(miyu), Some(root)) = (ctx.miyu.as_deref(), ctx.root.as_ref()) else {
         tell(&ctx.text, key::NO_PROGRAM, "");
         return false;
@@ -272,7 +302,7 @@ fn start_now(ctx: &Ctx) -> bool {
         Ok(()) => true,
         Err(why) => {
             ctx.post.send(Event::Failed(why.clone()));
-            tell(&ctx.text, key::START_FAILED, &why);
+            failed(ctx, &why);
             false
         }
     }

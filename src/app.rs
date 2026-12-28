@@ -7,7 +7,7 @@ use tao::event_loop::{ControlFlow, EventLoopProxy};
 use tray_icon::TrayIconEvent;
 use tray_icon::menu::MenuId;
 
-use crate::actions::{self, Ctx, Page};
+use crate::actions::{self, AtStart, Ctx, Page};
 use crate::instance::Once;
 use crate::link::Report;
 use crate::status::{self, Busy, Linked, Status};
@@ -68,8 +68,8 @@ pub struct App {
     tray: Option<Tray>,
     /// 弹系统通知的（施工 AP-4）。
     toaster: Toaster,
-    /// 起来时开什么：开机拉起来的不开（`None`），点了通知拉起来的开那个会话（`protocol`），别的开首页。
-    open_at_start: Option<Page>,
+    /// 起来时做什么，做一次就拿走。
+    at_start: Option<AtStart>,
     /// 在退了：别的事不再接。
     quitting: bool,
     /// 核心用的网页包的版本（「关于」照它写）：连上过核心才有，断了留着上一次的。
@@ -79,12 +79,7 @@ pub struct App {
 
 impl App {
     /// `problem` 是起来时就知道的错（找不到数据根、找不到主程序），状态行照它写「出错了」。
-    pub fn new(
-        ctx: Ctx,
-        toaster: Toaster,
-        open_at_start: Option<Page>,
-        problem: Option<String>,
-    ) -> Self {
+    pub fn new(ctx: Ctx, toaster: Toaster, at_start: AtStart, problem: Option<String>) -> Self {
         let mut status = Status::default();
         if let Some(problem) = problem {
             status.fail(problem);
@@ -96,14 +91,14 @@ impl App {
             extras: Extras::default(),
             tray: None,
             toaster,
-            open_at_start,
+            at_start: Some(at_start),
             quitting: false,
             web: None,
             asked: Once::default(),
         }
     }
 
-    /// 事件循环转起来了：建托盘（macOS 要在这以后建），要开浏览器的开一次。
+    /// 事件循环转起来了：建托盘（macOS 要在这以后建），打开网页界面或者只拉起核心，做一次。
     pub fn started(&mut self) {
         match tray::create(&self.text, &self.look(), autostart::enabled(), &self.extras) {
             Ok(tray) => self.tray = Some(tray),
@@ -112,8 +107,15 @@ impl App {
         // 命令行工具那一项照磁盘写「安装」还是「移除」（施工 AP-29）。
         #[cfg(target_os = "macos")]
         self.show_cli(crate::cli_link::look(&self.ctx));
-        if let Some(page) = self.open_at_start.take() {
-            actions::open_web(&self.ctx, page);
+        match self.at_start.take() {
+            Some(AtStart::Open(page)) => actions::open_web(&self.ctx, page),
+            // 找不到数据根、主程序的拉不起来，状态行已经写着原因
+            Some(AtStart::StartCore) if self.ctx.miyu.is_some() && self.ctx.root.is_some() => {
+                self.status.begin(Busy::Starting);
+                actions::start_quietly(&self.ctx);
+                self.redraw();
+            }
+            Some(AtStart::StartCore) | None => {}
         }
     }
 

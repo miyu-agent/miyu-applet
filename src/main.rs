@@ -1,5 +1,5 @@
 //! Miyu 的托盘程序 `miyu-applet`（图纸 `docs/blueprint/app.md`）：只有托盘图标（macOS 上是菜单栏图标），没有窗口。界面都在网页里，
-//! 托盘调装在旁边的主程序 `miyu` 用浏览器打开它；另照网页服务的样子连核心（不拉起），看它在不在跑。
+//! 托盘调装在旁边的主程序 `miyu` 用浏览器打开它；另照网页服务的样子连核心（这条连接不拉起），看它在不在跑。登录时自己起来的不开浏览器，只拉起核心。
 // 正式版不开控制台窗口（Windows）。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -192,12 +192,7 @@ fn main() -> ExitCode {
                 .inspect_err(|error| log::line(&format!("not listening for notes: {error}")))
                 .ok()
         });
-    // 起来时开什么：点了通知拉起来的开那个会话，开机时起的不开，别的开首页
-    let open_at_start = match opened {
-        Some(session) => Some(session.map_or(actions::Page::Home, actions::Page::Session)),
-        None if autostarted => None,
-        None => Some(actions::Page::Home),
-    };
+    let at_start = actions::AtStart::of(opened, autostarted);
     // Windows：点通知照 `miyu-applet:` 网址拉起自己，每次起来照现在的位置登记一遍（`protocol`）
     #[cfg(windows)]
     if let (Some(exe), Some(root)) = (std::env::current_exe().ok(), ctx.root.as_ref())
@@ -207,7 +202,7 @@ fn main() -> ExitCode {
             "could not register the miyu-applet: links: {error}"
         ));
     }
-    let mut app = App::new(ctx, toaster, open_at_start, problem);
+    let mut app = App::new(ctx, toaster, at_start, problem);
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
