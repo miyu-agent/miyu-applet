@@ -155,3 +155,19 @@ fn a_session_is_never_held_back_by_the_burst_guard() {
     assert!(once.pass(start + Duration::from_millis(10), Some(id)));
     assert!(!once.pass(start + Duration::from_millis(20), None));
 }
+
+/// `--notify` 的那一个看托盘在不在时会拿一下共用的锁：正好这一刻起来的托盘等它放手，不把它当成已经在跑的托盘、自己退掉。
+#[test]
+fn a_passing_look_at_the_lock_does_not_stop_a_starting_tray() {
+    let dir = scratch("look");
+    drop(claim(&dir, "k").unwrap());
+    let look = File::open(dir.join("k.lock")).unwrap();
+    look.try_lock_shared().unwrap();
+    let looking = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(30));
+        drop(look);
+    });
+    assert!(matches!(claim(&dir, "k").unwrap(), Claim::First(_)));
+    looking.join().unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -144,3 +144,32 @@ fn the_flags_win_over_the_start_arguments() {
     assert!(USAGES.iter().any(|usage| page.starts_with(usage)), "{page}");
     assert!(sandbox.entries().is_empty());
 }
+
+/// `--notify`（图纸 `app.md` 第 5 条）怎么都不起托盘：参数写错的、这个系统上没有这个功能的、标准输入不是一条通知的，都在标准错误上
+/// 说一句、非零退出，不印 `shown`。标准输入是空的，macOS 上也走不到弹通知那一步。
+#[test]
+fn a_bad_notify_never_falls_through_to_the_tray() {
+    for args in [
+        &["--notify"][..],
+        &["--notify", "--autostart"],
+        &["--notify", "--version"],
+        &["--notify=x"],
+        &["--home", "/nowhere", "--notify"],
+    ] {
+        let sandbox = Sandbox::new("notify");
+        let out = run(&sandbox.0, "C", args);
+        let said = text(&out.stderr);
+        assert!(
+            matches!(out.status.code(), Some(1 | 2)),
+            "{args:?}: {:?} {said}",
+            out.status
+        );
+        assert_eq!(text(&out.stdout), "", "{args:?}");
+        assert!(said.contains("--notify"), "{args:?}: {said}");
+        assert!(
+            sandbox.entries().is_empty(),
+            "{args:?}: {:?}",
+            sandbox.entries()
+        );
+    }
+}

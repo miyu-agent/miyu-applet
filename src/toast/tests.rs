@@ -161,3 +161,26 @@ mod fake_server {
             .await
     }
 }
+
+/// 终端界面交来的照原样弹，点了切回终端；托盘自己的照旧打开会话。
+#[test]
+fn a_relayed_message_goes_back_to_its_terminal() {
+    let message = crate::notify::Message {
+        title: "小雨".into(),
+        body: "回答完了".into(),
+        image: Some("/tmp/a.png".into()),
+        activate: Some("com.apple.Terminal".into()),
+        tag: "s:done".into(),
+    };
+    let letter = Letter::of_message(message);
+    assert_eq!(
+        (letter.title.as_str(), letter.body.as_str()),
+        ("小雨", "回答完了")
+    );
+    assert_eq!(letter.image.as_deref(), Some(Path::new("/tmp/a.png")));
+    assert_eq!(letter.tag, "terminal:s:done");
+    assert_eq!(
+        letter.click,
+        Click::Terminal(Some("com.apple.Terminal".into()))
+    );
+}
